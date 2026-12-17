@@ -53,6 +53,7 @@ def test_verified_qwen_is_local_but_still_obeys_fault_guard(model_name):
     bridge = object.__new__(type("RouteProbe", (), {"resolve": BackendBridge.resolve}))
     model = getattr(qt_cockpit, model_name)
     bridge._mode = "LOCAL"
+    bridge._local_only = False
     bridge._local = [{"model": model, "runnable": True}]
     bridge._remote = []
     bridge._local_status = {"ready": True}
