@@ -435,8 +435,6 @@ ApplicationWindow {
             selectStageOneChoice(index)
         } else if (editingStage === 1) {
             stageTwoModel = row.model
-            if (row.remote === true || String(row.destination || "").indexOf("RUNPOD") >= 0)
-                backendBridge.prepareModelRoute(row.model)
             genesisBridge.setStageTwoModel(row.model)
             useStageTwo = true
         } else {
@@ -466,18 +464,10 @@ ApplicationWindow {
         // controls, the three LoRAs or the selected 2K/4K output target.
         if (generationModel[index] && selectedModelName === generationModel[index].model
                 && selectedGenerationIndex === index) {
-            // Reaffirm an explicitly chosen remote route, without wiping
-            // user controls merely because the same model was clicked.
-            var sameRow = generationModel[index]
-            if (userChoseModel !== false && (sameRow.remote === true
-                    || String(sameRow.destination || "").indexOf("RUNPOD") >= 0))
-                backendBridge.prepareModelRoute(sameRow.model)
             return
         }
         if (generationModel[index]) {
             selectedModelName = generationModel[index].model
-            if (userChoseModel !== false && (generationModel[index].remote === true || String(generationModel[index].destination || "").indexOf("RUNPOD") >= 0))
-                backendBridge.prepareModelRoute(generationModel[index].model)
         }
         selectedGenerationIndex = index
         selectedLora = "None"
