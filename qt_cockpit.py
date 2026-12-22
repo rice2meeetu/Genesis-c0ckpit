@@ -1674,10 +1674,8 @@ class ModuleBridge(QObject):
             self._set_status(detail if ok else f"Jellyfin failed · {detail}")
         elif "comfyui" in key or key == "manage service":
             self._service(integrations.COMFYUI_URL, "/system_stats", integrations.COMFYUI_SERVICE, "ComfyUI")
-        elif "ai settings" in key or "ai assistant" in key:
-            self._service(integrations.QWEN_URL, "/health", integrations.QWEN_SERVICE, "GENESIS AI")
-        elif "grok imagine" in key or "mungbean" in key:
-            self._open_grok_runpod()
+        elif any(word in key for word in ("camera", "grid", "recordings", "hub", "grok imagine", "mungbean", "ai settings", "ai assistant")):
+            self._set_status("This module is excluded from the GENESIS FINAL local cockpit.")
         elif "monitor" in key:
             try:
                 subprocess.Popen(["gnome-system-monitor"], start_new_session=True)
