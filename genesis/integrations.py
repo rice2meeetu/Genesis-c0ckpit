@@ -41,7 +41,7 @@ COMFYUI_SERVICE = "genesis-comfyui.service"
 BUILDER_SERVICE = "genesis-builder.service"
 
 LLAMA_BINARY = Path(
-    "/mnt/AI-Storage/llama.cpp/build-rocm/bin/llama-server"
+    "/mnt/AI-Storage/llama.cpp/build/bin/llama-server"
 )
 LLAMA_MODEL = Path(
     "/mnt/AI-Storage/LLM-Models/"
@@ -61,8 +61,8 @@ COMFYUI_ROOT = Path.home() / "AI" / "ComfyUI"
 AI_MODEL_VOLUME = Path("/dev/disk/by-label/Ai")
 AI_MODEL_MOUNT = Path("/run/media") / Path.home().name / "Ai"
 COMFYUI_PYTHON_CANDIDATES = (
-    Path.home() / "miniforge3/envs/comfyui-reactor-rocm/bin/python",
     COMFYUI_ROOT / ".venv/bin/python",
+    Path.home() / "miniforge3/envs/comfyui-cuda/bin/python",
     COMFYUI_ROOT / "venv/bin/python",
 )
 FACEFUSION_ROOT_CANDIDATES = (
@@ -220,10 +220,14 @@ def service_state(name: str):
 
 GPU_SERVICES = {LLAMA_SERVICE, QWEN_SERVICE, ASSISTANT_SERVICE, COMFYUI_SERVICE, BUILDER_SERVICE}
 GPU_TRANSITION_COOLDOWN_SECONDS = 10
-GPU_SVM_WARNING_PATTERNS = (
-    "svm_range_restore_work",
-    "svm_range_deferred_list_work",
-    "amdgpu_amdkfd_restore_userptr_worker",
+NVIDIA_GPU_FAULT_MARKERS = (
+    "nvrm: xid",
+    "xid (",
+    "gpu has fallen off the bus",
+    "gpu reset",
+    "gpu fault",
+    "gpu recovery",
+    "ring timeout",
 )
 
 
@@ -243,7 +247,7 @@ def _wait_for_gpu_services_idle(exclude=None, timeout=15):
 
 
 def gpu_kernel_preflight():
-    """Block GPU faults; workqueue CPU timing notices are diagnostic only."""
+    """Block known NVIDIA driver/GPU faults before a new local workload."""
     try:
         result = subprocess.run(
             ["journalctl", "-k", "-b", "--no-pager"],
@@ -257,20 +261,14 @@ def gpu_kernel_preflight():
     if result.returncode != 0:
         return True, "Kernel GPU warning check unavailable."
     lines = result.stdout.splitlines()
-    # These scheduler notices do not report a failed memory restore or GPU fault.
-    timing_notice = lambda line: "workqueue:" in line and "hogged CPU" in line
-    fault_markers = ("GPU reset", "GPU fault", "GPU recovery", "ring timeout",
-                     "VM_L2_PROTECTION_FAULT", "VM fault", "page fault", "amdgpu_job_timedout")
-    hits = [line.strip() for line in lines if not timing_notice(line) and (
-        any(pattern in line for pattern in GPU_SVM_WARNING_PATTERNS)
-        or (any(tag in line.lower() for tag in ("amdgpu", "kfd"))
-            and any(marker.lower() in line.lower() for marker in fault_markers)
-            or (any(tag in line.lower() for tag in ("amdgpu", "kfd"))
-                and "ring " in line.lower() and "timeout" in line.lower()))
-    )]
+    hits = [
+        line.strip() for line in lines
+        if not ("workqueue:" in line and "hogged CPU" in line)
+        and any(marker in line.lower() for marker in NVIDIA_GPU_FAULT_MARKERS)
+    ]
     if hits:
-        return False, "GPU safety latch: reboot required after GPU fault: " + ", ".join(hits)
-    return True, "GPU kernel preflight clean."
+        return False, "GPU safety latch: reboot required after NVIDIA GPU fault: " + ", ".join(hits)
+    return True, "NVIDIA GPU kernel preflight clean."
 
 
 def gpu_kernel_abort_reason() -> str | None:
@@ -309,8 +307,7 @@ def start_user_service(name: str, already_online=False):
         idle, active = _wait_for_gpu_services_idle({name})
         if not idle:
             return False, "GPU transition blocked; still active: " + ", ".join(sorted(active))
-        # KFD/SVM has shown warnings during rapid large ROCm workload transitions.
-        # A short idle window reduces allocation churn without probing/stressing GPU.
+        # Keep GPU workload transitions sequential; do not overlap large model allocations.
         time.sleep(GPU_TRANSITION_COOLDOWN_SECONDS)
     try:
         reload_result = subprocess.run(
@@ -454,7 +451,7 @@ def status_snapshot():
     jellyfin_server = diagnostics["Jellyfin"]["online"]
     go2rtc_online = diagnostics["go2rtc"]["online"]
 
-    comfy_gpu = "RX 9060 XT / ROCm configured"
+    comfy_gpu = "NVIDIA RTX 5060 Ti · awaiting ComfyUI probe"
     if comfy_online:
         try:
             stats = _request_json(COMFYUI_URL + "/system_stats")
