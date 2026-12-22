@@ -4,6 +4,8 @@ from pathlib import Path
 
 from PIL import Image
 
+ROOT = Path(__file__).resolve().parents[1]
+
 from genesis.g4_pose_library import (
     load_g4_pose_items,
     load_g4_pose_records,
@@ -49,6 +51,14 @@ class G4PoseLibraryTests(unittest.TestCase):
             self.assertEqual(pose["keypoints"][0][0], original_x)
             with Image.open(path) as image:
                 self.assertEqual(image.size, (256, 384))
+
+    def test_premium_pose_ui_exposes_both_collections_and_exact_prompt_filter(self):
+        qml = (ROOT / "genesis/qt_ui/Main.qml").read_text(encoding="utf-8")
+        self.assertIn('poseCollection === "G4 Keypoints"', qml)
+        self.assertIn("G4 keypoints · ", qml)
+        self.assertIn("model: appRoot.activePoseItems", qml)
+        self.assertIn("Browse exact linked prompts", qml)
+        self.assertIn("Fuzzy suggestions for review", qml)
 
     def test_limit_and_cache_paths_are_respected(self):
         with tempfile.TemporaryDirectory() as folder:
