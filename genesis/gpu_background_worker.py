@@ -5,7 +5,7 @@ import onnxruntime as ort
 from rembg import remove, new_session
 
 providers = ort.get_available_providers()
-preferred = [name for name in ("ROCMExecutionProvider", "CPUExecutionProvider") if name in providers]
+preferred = [name for name in ("CUDAExecutionProvider", "CPUExecutionProvider") if name in providers]
 if not preferred:
     raise SystemExit("No supported ONNX Runtime provider is available")
 
