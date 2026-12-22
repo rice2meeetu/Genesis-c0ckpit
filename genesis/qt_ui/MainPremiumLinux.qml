@@ -1451,13 +1451,22 @@ ApplicationWindow {
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        SectionLabel { text: "2 · EASY PRESETS" }
+                                        SectionLabel { text: "2 · PROMPT & POSE HELPER" }
                                         Item { Layout.fillWidth: true }
+                                        ComboBox {
+                                            Layout.preferredWidth: 190
+                                            model: ["All", "G4 Prompt Library", "G4 Camera Cues", "Full 70 · select skeleton", "Curated 18", "Linked Pose + JSON Prompt"]
+                                            currentIndex: Math.max(0, model.indexOf(appRoot.presetCategory))
+                                            onActivated: {
+                                                appRoot.presetCategory = currentText
+                                                appRoot.presetFilterPromptIds = []
+                                            }
+                                        }
                                         Text { text: appRoot.filteredPresets().length + " shown"; color: appRoot.textDim; font.pixelSize: 14 }
                                     }
                                     TextField {
                                         Layout.fillWidth: true
-                                        placeholderText: "Search pose presets…"
+                                        placeholderText: "Search prompts, pose descriptions, camera cues or tags…"
                                         color: appRoot.textMain
                                         onTextChanged: appRoot.presetSearch = text
                                         background: Rectangle { color: "#14171c"; border.color: appRoot.line; radius: 2 }
@@ -1586,6 +1595,24 @@ ApplicationWindow {
                                         color: appRoot.textMain
                                         onTextChanged: if (activeFocus) appRoot.generationNegativePrompt = text
                                         background: Rectangle { color: "#14171c"; border.color: appRoot.line; radius: 2 }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: appRoot.g4NegativePresetRows.length > 0
+                                        ComboBox {
+                                            id: g4NegativePresetPicker
+                                            Layout.fillWidth: true
+                                            model: appRoot.g4NegativePresetRows
+                                            textRole: "name"
+                                            currentIndex: appRoot.selectedG4NegativePresetIndex
+                                            enabled: !genesisBridge.busy && !appRoot.modelZeroesNegativePrompt
+                                            onActivated: appRoot.selectedG4NegativePresetIndex = currentIndex
+                                        }
+                                        GButton {
+                                            text: appRoot.modelZeroesNegativePrompt ? "Negative disabled for Qwen" : "Apply negative preset"
+                                            enabled: !genesisBridge.busy && !appRoot.modelZeroesNegativePrompt && appRoot.selectedG4NegativePresetIndex >= 0
+                                            onClicked: appRoot.applyG4NegativePreset()
+                                        }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
