@@ -18,6 +18,10 @@ import sys
 os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
     os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --disable-gpu --disable-gpu-compositing"
 ).strip()
+
+# Ignore saved remote backend endpoints in this local-only GENESIS FINAL build.
+for _key in ("GENESIS_RUNPOD_URL", "GENESIS_COMFY_URL", "GENESIS_RUNPOD_AUTOCONNECT"):
+    os.environ.pop(_key, None)
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QLockFile, QTimer, QUrl
@@ -61,8 +65,8 @@ PAGE_INDEXES = {
     "characters": 15,
 }
 
-FACE_SWAP_STACK_MARKER = "\\n                // GENESIS_FACE_SWAP_PAGE"
-GROK_STACK_MARKER = "\\n                // GENESIS_GROK_PAGE_INSERT"
+FACE_SWAP_STACK_MARKER = "\n                // GENESIS_FACE_SWAP_PAGE"
+GROK_STACK_MARKER = "\n                // GENESIS_GROK_PAGE_INSERT"
 
 
 def compose_premium_qml(source: str) -> str:
@@ -73,12 +77,12 @@ def compose_premium_qml(source: str) -> str:
         raise ValueError("Premium Linux QML MUNGBEAN page boundary changed.")
     source = source.replace(
         FACE_SWAP_STACK_MARKER,
-        '\\n                Item { objectName: "disabledAssistantPage" }\\n                // GENESIS_FACE_SWAP_PAGE',
+        '\n                Item { objectName: "disabledAssistantPage" }\n                // GENESIS_FACE_SWAP_PAGE',
         1,
     )
     source = source.replace(
         GROK_STACK_MARKER,
-        '\\n                Item { objectName: "disabledMungbeanPage" }\\n                // GENESIS_GROK_PAGE_INSERT',
+        '\n                Item { objectName: "disabledMungbeanPage" }\n                // GENESIS_GROK_PAGE_INSERT',
         1,
     )
     return source
