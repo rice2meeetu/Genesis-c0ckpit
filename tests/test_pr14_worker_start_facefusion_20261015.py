@@ -98,22 +98,16 @@ def test_queued_generation_all_launches_fail_without_stranding_busy(monkeypatch)
     assert 'Generation could not start' in bridge.status
 
 
-@pytest.mark.parametrize('runtime', ['venv', 'miniforge'])
-def test_facefusion_availability_matches_the_actual_launch_runtime(monkeypatch, tmp_path, runtime):
+def test_facefusion_availability_uses_only_the_configured_runtime(monkeypatch, tmp_path):
     bridge = local_bridge()
     root = tmp_path/'facefusion'
     root.mkdir()
     for basename in ['facefusion.py', 'facefusion.ini']:
         (root/basename).write_text('fixture')
-    home = tmp_path/'home'
-    if runtime == 'venv':
-        python = root/'.venv/bin/python'
-    else:
-        python = home/'miniforge3/envs/facefusion-rocm/bin/python'
+    python = root/'.venv/bin/python'
     python.parent.mkdir(parents=True)
     python.write_text('fixture')
     monkeypatch.setattr(cockpit.integrations, 'FACEFUSION_ROOT', root)
-    monkeypatch.setattr(Path, 'home', classmethod(lambda cls: home))
     assert bridge.faceFusionAvailable is True
     assert bridge._facefusion_python() == python
     bridge.setFaceFusionProvider('cpu')
