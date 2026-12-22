@@ -2636,7 +2636,7 @@ def open_stage2_image():
 
 
 def open_stage3_image():
-    return _open_latest_genesis_image("GENESIS_STAGE3_REACTOR_ROCM")
+    return _open_latest_genesis_image("GENESIS_STAGE3_REACTOR")
 
 
 def open_tester_image(tester_name):
@@ -2754,7 +2754,7 @@ def generate(
                 except StopIteration as stop:
                     s3 = stop.value
                     break
-                st3 = _stage_badge("RUNNING", "ReActor ROCm", e3, pct, ptext)
+                st3 = _stage_badge("RUNNING", "ReActor", e3, pct, ptext)
                 yield s1, s2, s3, "\n".join(log + ["Stage 3 running…"]), st1, st2, st3
             st3 = _stage_badge("DONE", "ReActor", e3)
             log.append(f"Stage 3 · ReActor: {e3:.1f}s")
@@ -3415,9 +3415,9 @@ with gr.Blocks(title="GENESIS Pose Maker — V14") as demo:
             pose_library_next_btn = gr.Button("NEXT ▶", elem_classes="sec-btn")
 
     with gr.Row():
-        use_stage2 = gr.Checkbox(False, label="Enable Stage 2 — selected model refinement (manual in SVM-safe mode)")
-        use_stage3 = gr.Checkbox(False, label="Enable Stage 3 — ReActor (manual in SVM-safe mode)")
-        memory_safe_restart = gr.Checkbox(False, label="Restart ComfyUI between stages — disabled for KFD/SVM stability", interactive=False)
+        use_stage2 = gr.Checkbox(False, label="Enable Stage 2 — selected model refinement (manual in sequential GPU mode)")
+        use_stage3 = gr.Checkbox(False, label="Enable Stage 3 — ReActor (manual in sequential GPU mode)")
+        memory_safe_restart = gr.Checkbox(False, label="Restart ComfyUI between stages — disabled to keep stage hand-offs sequential", interactive=False)
         on_demand_backend = gr.Checkbox(True, label="On-demand ComfyUI — stop backend when idle")
 
     with gr.Accordion("STAGE 1 CONFIG — Phr00t / Qwen Pose", open=True, elem_classes="config-accordion"):
