@@ -25,3 +25,25 @@ def inventory_lora_details(name: str, roots=()) -> dict:
         except (OSError, RuntimeError):
             continue
     return catalogue_entry(name)
+
+
+def configured_lora_roots(model_roots=None) -> tuple[Path, ...]:
+    """Return existing LoRA folders beneath GENESIS model roots.
+
+    Uses the same MODEL_ROOTS as the runtime model registry unless explicit
+    roots are passed by a caller. No directories are created or scanned here.
+    """
+    if model_roots is None:
+        from .model_registry import MODEL_ROOTS
+        model_roots = MODEL_ROOTS
+    roots = []
+    for root in model_roots:
+        try:
+            folder = Path(root).expanduser() / "loras"
+            if folder.is_dir():
+                resolved = folder.resolve()
+                if resolved not in roots:
+                    roots.append(resolved)
+        except (OSError, RuntimeError):
+            continue
+    return tuple(roots)
