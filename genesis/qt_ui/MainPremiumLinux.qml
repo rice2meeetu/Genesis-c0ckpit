@@ -123,6 +123,9 @@ ApplicationWindow {
     property string selectedLora: "None"
     property string selectedLoraTwo: "None"
     property string selectedLoraThree: "None"
+    readonly property bool modelZeroesNegativePrompt: String(selectedGenerationProfile.model || "").toLowerCase().indexOf("qwen") >= 0
+    property var g4NegativePresetRows: typeof g4NegativePresets !== "undefined" ? g4NegativePresets : []
+    property int selectedG4NegativePresetIndex: -1
     property real selectedLoraStrength: 0.65
     property real selectedLoraTwoStrength: 0.65
     property real selectedLoraThreeStrength: 0.65
@@ -214,6 +217,10 @@ ApplicationWindow {
 
     property var poseModel: typeof poseItems !== "undefined" ? poseItems : []
     property var easyPresetModel: typeof curatedPosePresets !== "undefined" ? curatedPosePresets : []
+    property var selectedPoseExactPromptIds: []
+    property int selectedPoseFuzzyPromptCount: 0
+    property string selectedPoseSourceKind: ""
+    property var presetFilterPromptIds: []
     property url selectedPoseSource: ""
     property url selectedPoseThumbnail: ""
     property string selectedPoseName: "No pose selected"
