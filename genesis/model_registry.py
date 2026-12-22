@@ -101,7 +101,7 @@ MODEL_PROFILES = (
         "lora": (),
         "vae": ("ae.safetensors",),
         "encoder": ("clip_l.safetensors", "t5xxl"),
-        "workflow": ("FLUXUP_IMG2IMG_RX9060",),
+        "workflow": ("FLUXUP_IMG2IMG_LOCAL",),
     },
     {
         "name": "Qwen Image 2.1 BF16 · native T2I / reference",
