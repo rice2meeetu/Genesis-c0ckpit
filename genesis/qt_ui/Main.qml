@@ -1322,6 +1322,7 @@ ApplicationWindow {
                                             text: "Prompt Library"
                                             onClicked: {
                                                 appRoot.g4PromptSearch = ""
+                                                appRoot.g4PromptFilterIds = []
                                                 appRoot.selectedG4Prompt = null
                                                 g4PromptPopup.open()
                                             }
