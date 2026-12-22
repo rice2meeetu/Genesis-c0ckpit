@@ -546,7 +546,7 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Text { text: "RX 9060 XT quality / speed"; color: appRoot.textDim; font.pixelSize: 12 }
+                    Text { text: "RTX 5060 Ti 16GB starter presets · GPU benchmark pending"; color: appRoot.textDim; font.pixelSize: 12 }
                     PremiumCombo {
                         Layout.fillWidth: true; model: appRoot.vramPresets; currentIndex: 1
                         onActivated: {
@@ -1464,7 +1464,7 @@ ApplicationWindow {
                                         model: [
                                             {title:"Stage 1 — Phr00t (Qwen)", model:"Qwen-Rapid-AIO-v19", detail:"Steps  7\nCFG  4.5\nSampler  Euler\nDenoise  1.0"},
                                             {title:"Stage 2 — Lustify (Refine)", model:"Lustify v20 Lightning", detail:"Steps  8\nCFG  1.0\nSampler  DPM++ 2M\nDenoise  0.4"},
-                                            {title:"Stage 3 — ReActor (Face)", model:"ReActor (ROCm)", detail:"Face source  Reference\nStrength  0.5\nUpscale  2x Optional"}
+                                            {title:"Stage 3 — Face finishing", model:"FaceFusion · CPU verified", detail:"Face source  Reference\nStrength  0.5\nUpscale  2x Optional"}
                                         ]
                                         GoldPanel {
                                             Layout.fillWidth: true; Layout.fillHeight: true
@@ -1705,7 +1705,7 @@ ApplicationWindow {
                     cards: [
                         {icon:"①", title:"Stage 1 — Phr00t", detail:"Qwen Rapid base generation and prompt controls.", action:"Open Workflow"},
                         {icon:"②", title:"Stage 2 — Lustify", detail:"Refinement, denoise, sampler, and upscale routing.", action:"Open Workflow"},
-                        {icon:"③", title:"Stage 3 — ReActor", detail:"ROCm face replacement and output finishing.", action:"Open Workflow"},
+                        {icon:"③", title:"Stage 3 — ReActor", detail:"Optional face replacement and output finishing; CUDA provider validation pending.", action:"Open Workflow"},
                         {icon:"⌘", title:"Node Inspector", detail:"Review loaders, samplers, LoRAs, and image paths.", action:"Inspect Nodes"},
                         {icon:"A/B", title:"Compare / Test", detail:"Run controlled workflow and model comparisons.", action:"Start Comparison"},
                         {icon:"✓", title:"Compatibility", detail:"Check model, LoRA, and stage compatibility rules.", action:"View Report"}
@@ -1920,7 +1920,7 @@ ApplicationWindow {
                             Text { text: "♟"; color: appRoot.gold; font.pixelSize: 32 }
                             Column {
                                 Text { text: "POSE MAKER"; color: appRoot.brightGold; font.family: genesisDisplayFont.name; font.pixelSize: 27; font.bold: true; font.letterSpacing: 1 }
-                                Text { text: "Phr00t  →  Lustify  →  ReActor ROCm"; color: appRoot.textDim; font.pixelSize: 13 }
+                                Text { text: "Phr00t  →  Lustify  →  Optional Face Finishing"; color: appRoot.textDim; font.pixelSize: 13 }
                             }
                             Item { Layout.fillWidth: true }
                             GoldButton { text: "Browse Pose Library"; Layout.preferredWidth: 170; onClicked: appRoot.pageIndex = 1 }
