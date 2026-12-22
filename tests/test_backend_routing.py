@@ -80,18 +80,18 @@ def test_new_runpod_environment_takes_precedence(monkeypatch):
 def test_local_identity_engines_fail_closed_without_reactor():
     from genesis.backend_bridge import local_identity_engines
     assert local_identity_engines({}) == []
-    assert remote_identity_engines({'SomeFaceNode': {'input': {}}}) == []
+    assert local_identity_engines({'SomeFaceNode': {'input': {}}}) == []
 
 
 def test_local_identity_engines_require_advertised_swap_weights():
-    from genesis.backend_bridge import remote_identity_engines
+    from genesis.backend_bridge import local_identity_engines
     info = {'ReActorFaceSwapOpt': {'input': {'required': {'swap_model': [[
         'inswapper_128.onnx', 'hyperswap_1a_256.onnx'
     ]]}}}, 'ReActorOptions': {}, 'LoadImage': {}, 'SaveImage': {}}
-    assert remote_identity_engines(info) == ['reactor_inswapper', 'reactor_hyperswap']
-    assert remote_identity_engines({'ReActorFaceSwap': info['ReActorFaceSwapOpt']}) == []
+    assert local_identity_engines(info) == ['reactor_inswapper', 'reactor_hyperswap']
+    assert local_identity_engines({'ReActorFaceSwap': info['ReActorFaceSwapOpt']}) == []
     for missing in ('ReActorFaceSwapOpt', 'ReActorOptions', 'LoadImage', 'SaveImage'):
-        assert remote_identity_engines({k: v for k,v in info.items() if k != missing}) == []
+        assert local_identity_engines({k: v for k,v in info.items() if k != missing}) == []
 
 
 @pytest.mark.parametrize("ready, outcome, expected", [
