@@ -52,13 +52,18 @@ class G4PoseLibraryTests(unittest.TestCase):
             with Image.open(path) as image:
                 self.assertEqual(image.size, (256, 384))
 
-    def test_premium_pose_ui_exposes_both_collections_and_exact_prompt_filter(self):
-        qml = (ROOT / "genesis/qt_ui/Main.qml").read_text(encoding="utf-8")
-        self.assertIn('poseCollection === "G4 Keypoints"', qml)
-        self.assertIn("G4 keypoints · ", qml)
-        self.assertIn("model: appRoot.activePoseItems", qml)
+    def test_active_premium_ui_exposes_g4_prompts_and_exact_pose_links(self):
+        qml = (ROOT / "genesis/qt_ui/MainPremiumLinux.qml").read_text(encoding="utf-8")
+        launcher = (ROOT / "qt_cockpit_linux_premium.py").read_text(encoding="utf-8")
+        self.assertIn('collection === "G4 Prompt Library"', qml)
         self.assertIn("Browse exact linked prompts", qml)
-        self.assertIn("Fuzzy suggestions for review", qml)
+        self.assertIn('selectedPoseSourceKind === "G4_KEYPOINTS"', qml)
+        self.assertIn("selectedPoseFuzzyPromptCount", qml)
+        self.assertIn("modelData.sourceKind === \"G4_KEYPOINTS\"", qml)
+        self.assertIn("pose_rows.extend(g4_pose_rows)", launcher)
+        self.assertIn('"G4 Prompt Library"', launcher)
+        self.assertIn('"G4 Camera Cues"', launcher)
+
 
     def test_limit_and_cache_paths_are_respected(self):
         with tempfile.TemporaryDirectory() as folder:
