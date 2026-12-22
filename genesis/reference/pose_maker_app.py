@@ -41,7 +41,6 @@ TIMEOUT_SECONDS = 1200
 # GENESIS memory-safe ComfyUI process management.
 COMFY_DIR = Path.home() / "AI" / "ComfyUI"
 CONDA_SH = Path.home() / "miniforge3" / "etc" / "profile.d" / "conda.sh"
-COMFY_ENV = "comfyui-reactor-rocm"
 COMFY_PORT = 8188
 COMFY_START_TIMEOUT = 180
 LOG_DIR = BASE_DIR / "logs"
@@ -419,7 +418,7 @@ def start_comfyui() -> str:
     if not python.is_file():
         raise RuntimeError(f"ComfyUI Python not found: {python}")
     import shlex
-    cmd = shlex.quote(str(python)) + ' main.py --lowvram --bf16-unet --preview-method none --cache-none --disable-async-offload --disable-pinned-memory --disable-dynamic-vram --disable-mmap --listen 127.0.0.1 --port 8188'
+    cmd = shlex.quote(str(python)) + ' main.py --lowvram --bf16-unet --preview-method none --cache-none --listen 127.0.0.1 --port 8188'
 
     log_fh = open(COMFY_MANAGED_LOG, "a", buffering=1)
     log_fh.write(
@@ -776,7 +775,7 @@ def _generated_image_issue(img) -> str | None:
         return f"image is only {w}×{h}"
     extrema = im.convert("L").getextrema()
     if extrema and extrema[1] - extrema[0] < 2:
-        return "output is blank/flat (ROCm/VAE generation failure)"
+        return "output is blank/flat (VAE/decode failure)"
     return None
 
 
@@ -1145,7 +1144,7 @@ def run_stage3(target_img, source_img, swap_model, detector, source_face_index, 
         "1": make_node("LoadImage", {"image": target_name}),
         "2": make_node("LoadImage", {"image": source_name}),
         "3": make_node("ReActorFaceSwap", reactor_inputs),
-        "4": make_node("SaveImage", {"images": ["3", 0], "filename_prefix": "GENESIS_STAGE3_REACTOR_ROCM"}),
+        "4": make_node("SaveImage", {"images": ["3", 0], "filename_prefix": "GENESIS_STAGE3_REACTOR"}),
     }
     _, outputs = queue_and_wait(prompt, progress_cb, "Stage 3 · ReActor")
     return fetch_output_image(outputs, "4")
@@ -1374,7 +1373,7 @@ def run_stage3_from_existing(
             except StopIteration as stop:
                 s3 = stop.value
                 break
-            yield None, "\n".join(log + ["Stage 3 running…"]), _stage_badge("RUNNING", "ReActor ROCm", elapsed, pct, ptext)
+            yield None, "\n".join(log + ["Stage 3 running…"]), _stage_badge("RUNNING", "ReActor", elapsed, pct, ptext)
 
         elapsed = elapsed if 'elapsed' in locals() else 0.0
         log.append(f"Stage 3 · ReActor: {elapsed:.1f}s")
@@ -2793,7 +2792,7 @@ def load_examples():
 
 VRAM_PRESETS = {
     "QUALITY · 832×1216": (832, 1216, "Maximum Stage 1 detail; use when quality matters more than turnaround"),
-    "BALANCED · 768×1152": (768, 1152, "Recommended RX 9060 XT balance of detail, time and working headroom"),
+    "BALANCED · 768×1152": (768, 1152, "Conservative 16 GB starter size; current CUDA benchmark pending"),
     "FAST SAFE · 704×1024": (704, 1024, "Measured stable source-plus-pose test size"),
 }
 
@@ -3020,7 +3019,7 @@ BANNER_HTML = f"""
 <div id="genesis-banner">
   <div class="banner-main">{_banner_body}</div>
   <div class="banner-status">{_banner_status}</div>
-  <div class="banner-meta">PHR00T / QWEN RAPID v19 &nbsp;•&nbsp; DWPose GEOMETRY FIRST &nbsp;•&nbsp; LUSTIFY &nbsp;•&nbsp; REACTOR ROCm</div>
+  <div class="banner-meta">PHR00T / QWEN RAPID v19 &nbsp;•&nbsp; DWPose GEOMETRY FIRST &nbsp;•&nbsp; LUSTIFY &nbsp;•&nbsp; REACTOR</div>
 </div>
 """
 
@@ -3439,7 +3438,7 @@ with gr.Blocks(title="GENESIS Pose Maker — V14") as demo:
                 value="BALANCED", label="Prompt / Control Profile", scale=2
             )
             stage1_model = gr.Dropdown(choices=stage1_pose_models(), value=PREFERRED_STAGE1, label="Stage 1 pose model", scale=3, allow_custom_value=True)
-            vram_mode = gr.Radio(choices=list(VRAM_PRESETS.keys()), value="BALANCED · 768×1152", label="RX 9060 XT quality / speed mode", scale=2)
+            vram_mode = gr.Radio(choices=list(VRAM_PRESETS.keys()), value="BALANCED · 768×1152", label="RTX 5060 Ti 16GB starter profile · benchmark pending", scale=2)
         model_profile_info = gr.Textbox(value=model_profile_status(PREFERRED_STAGE1), label="Model-aware preset profile", interactive=False)
         grok_profile_note = gr.Textbox(value="MAIN: Phr00t/Qwen Rapid v19 · GENESIS proven low-CFG profile. GROK legacy Phr00t numbers stay separate/reference-only (7 steps, CFG 4.5, Euler/Normal).", label="Main vs Grok reference", interactive=False)
 
@@ -3507,7 +3506,7 @@ with gr.Blocks(title="GENESIS Pose Maker — V14") as demo:
 
     with gr.Accordion("GLOBAL CONFIG — Memory / Backend", open=False, elem_classes="config-accordion"):
         memory_guard_gib = gr.Slider(2.0,8.0,value=4.0,step=0.5,label="Minimum available RAM before each stage (GiB)")
-        gr.Markdown("ComfyUI backend is **ON-DEMAND**. GENESIS can start with ComfyUI OFF. The RX 9060 XT profile uses one asynchronous offload stream plus 1 GiB DynamicVRAM working headroom.", elem_classes="memory-guard-box")
+        gr.Markdown("ComfyUI backend is **ON-DEMAND**. GENESIS can start with ComfyUI OFF. These 16 GB starter dimensions are conservative; confirm CUDA memory and speed with local benchmarks before raising them.", elem_classes="memory-guard-box")
         with gr.Row():
             test_btn = gr.Button("TEST COMFYUI CONNECTION", elem_classes="sec-btn")
             node_btn = gr.Button("CHECK REQUIRED / OPTIONAL NODES", elem_classes="sec-btn")
