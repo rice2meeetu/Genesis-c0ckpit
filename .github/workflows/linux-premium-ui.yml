@@ -5,6 +5,10 @@ on:
     branches: [main, cleanup/genesis-consolidation-20261222]
     paths:
       - "genesis/qt_ui/**"
+      - "genesis/integrations.py"
+      - "genesis/reference/pose_maker_app.py"
+      - "genesis/model_registry.py"
+      - "systemd/genesis-comfyui.service"
       - "genesis/g4_pose_prompt_index.py"
       - "genesis/reference/prompt_maps/G4_UNIFIED_POSE_PROMPT_INDEX_20261209.json"
       - "tests/test_g4_pose_prompt_index.py"
@@ -13,6 +17,10 @@ on:
       - "launch-qt-cockpit.sh"
       - "tests/test_linux_premium_ui_contract.py"
       - "tests/test_qt_generation_profiles.py"
+      - "tests/test_comfyui_runtime_profile.py"
+      - "tests/test_integrations.py"
+      - "tests/test_pr14_facefusion_safe_default_20261015.py"
+      - "tests/test_pr14_worker_start_facefusion_20261015.py"
       - ".github/workflows/linux-premium-ui.yml"
   workflow_dispatch:
 
@@ -51,6 +59,12 @@ jobs:
         run: python -m pytest tests/test_qt_generation_profiles.py -k lora_catalogue_details -q
       - name: Verify unified pose prompt catalogue
         run: python -m unittest discover -s tests -p "test_g4_pose_prompt_index.py" -v
+      - name: Verify NVIDIA-ready runtime profile and GPU fault latch
+        run: |
+          python -m unittest discover -s tests -p "test_comfyui_runtime_profile.py" -v
+          python -m unittest discover -s tests -p "test_integrations.py" -v
+      - name: Verify FaceFusion CPU-only safety and worker routing
+        run: python -m pytest tests/test_pr14_facefusion_safe_default_20261015.py tests/test_pr14_worker_start_facefusion_20261015.py -q
 
       - name: Smoke premium QML shell
         run: |
