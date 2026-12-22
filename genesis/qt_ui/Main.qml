@@ -316,6 +316,142 @@ ApplicationWindow {
     }
 
     Popup {
+        id: g4PromptPopup
+        x: Math.round((appRoot.width - width) / 2)
+        y: Math.round((appRoot.height - height) / 2)
+        width: Math.min(1120, appRoot.width - 36)
+        height: Math.min(760, appRoot.height - 36)
+        padding: 16
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: appRoot.panelSoft; border.color: appRoot.gold; border.width: 2; radius: 10 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Text { text: "GENESIS UNIFIED PROMPT LIBRARY"; color: appRoot.brightGold; font.family: genesisDisplayFont.name; font.pixelSize: 23; font.bold: true }
+                    Text { text: appRoot.g4PromptRows.length + " unique positive/negative pairs · original duplicate IDs and provenance retained"; color: appRoot.textDim; font.pixelSize: 12 }
+                }
+                GoldButton { text: "✕"; Layout.preferredWidth: 46; onClicked: g4PromptPopup.close() }
+            }
+            TextField {
+                Layout.fillWidth: true
+                placeholderText: "Search prompt name, category, platform, camera or prompt text…"
+                text: appRoot.g4PromptSearch
+                onTextChanged: appRoot.g4PromptSearch = text
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 12
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 470
+                    color: "#080b10"; border.color: appRoot.line; radius: 6
+                    ListView {
+                        id: g4PromptList
+                        anchors.fill: parent; anchors.margins: 6
+                        clip: true; spacing: 5
+                        model: appRoot.filteredG4PromptRows()
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: g4PromptList.width - 16
+                            height: 66
+                            radius: 5
+                            color: appRoot.selectedG4Prompt && appRoot.selectedG4Prompt.id === modelData.id ? "#2b2415" : "#151a22"
+                            border.color: appRoot.selectedG4Prompt && appRoot.selectedG4Prompt.id === modelData.id ? appRoot.gold : "#303844"
+                            Column {
+                                anchors.fill: parent; anchors.margins: 8; spacing: 3
+                                Text { width: parent.width; text: modelData.name || modelData.id; color: appRoot.textMain; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                                Text {
+                                    width: parent.width
+                                    text: [modelData.category, modelData.platform, modelData.camera].filter(function(v) { return !!v }).join(" · ")
+                                    color: appRoot.textDim; font.pixelSize: 10; elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: modelData.duplicate_count > 0 ? modelData.duplicate_count + " exact duplicate source record(s) retained" : "Single source record"
+                                    color: appRoot.textDim; font.pixelSize: 10; elide: Text.ElideRight
+                                }
+                            }
+                            MouseArea { anchors.fill: parent; onClicked: appRoot.selectedG4Prompt = modelData }
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 560
+                    color: "#080b10"; border.color: appRoot.line; radius: 6
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 12; spacing: 8
+                        Text {
+                            Layout.fillWidth: true
+                            text: appRoot.selectedG4Prompt ? (appRoot.selectedG4Prompt.name || appRoot.selectedG4Prompt.id) : "Select a prompt"
+                            color: appRoot.brightGold; font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: appRoot.selectedG4Prompt ? [appRoot.selectedG4Prompt.category, appRoot.selectedG4Prompt.platform, appRoot.selectedG4Prompt.camera, appRoot.selectedG4Prompt.source].filter(function(v) { return !!v }).join(" · ") : "Search the imported G3 and Grok prompt collection."
+                            color: appRoot.textDim; font.pixelSize: 11; wrapMode: Text.Wrap
+                        }
+                        SmallLabel { text: "POSITIVE PROMPT" }
+                        TextArea {
+                            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 150
+                            readOnly: true; wrapMode: TextEdit.Wrap
+                            color: appRoot.textMain; background: Rectangle { color: "#111720"; radius: 4 }
+                            text: appRoot.selectedG4Prompt ? appRoot.selectedG4Prompt.positive : ""
+                        }
+                        SmallLabel { text: "NEGATIVE PROMPT" }
+                        TextArea {
+                            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 80
+                            readOnly: true; wrapMode: TextEdit.Wrap
+                            color: appRoot.textDim; background: Rectangle { color: "#111720"; radius: 4 }
+                            text: appRoot.selectedG4Prompt ? appRoot.selectedG4Prompt.negative : ""
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: appRoot.selectedG4Prompt
+                                ? "ID " + appRoot.selectedG4Prompt.id
+                                    + " · " + (appRoot.selectedG4Prompt.duplicate_count || 0) + " duplicate source record(s)"
+                                    + (appRoot.selectedG4Prompt.historical_success ? " · Historical label: " + appRoot.selectedG4Prompt.historical_success : "")
+                                : "Prompts are historical source material, not proof of compatibility or generation quality."
+                            color: appRoot.textDim; font.pixelSize: 10; wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: "Camera cue"; color: appRoot.textDim; font.pixelSize: 11 }
+                ComboBox { id: g4CameraPicker; Layout.preferredWidth: 250; model: appRoot.g4CameraAngleRows; textRole: "name" }
+                GoldButton { text: "Append camera cue"; enabled: appRoot.g4CameraAngleRows.length > 0; onClicked: appRoot.appendG4CameraCue() }
+                Item { Layout.fillWidth: true }
+                Text { text: "Negative preset"; color: appRoot.textDim; font.pixelSize: 11 }
+                ComboBox { id: g4NegativePicker; Layout.preferredWidth: 200; model: appRoot.g4NegativePresetRows; textRole: "name" }
+                GoldButton { text: "Apply negative"; enabled: appRoot.g4NegativePresetRows.length > 0; onClicked: appRoot.applyG4NegativePreset() }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "Negative conditioning is model-dependent; Qwen routes deliberately keep it zeroed. Camera cues guide composition but do not replace pose references."
+                    color: appRoot.textDim; font.pixelSize: 10; wrapMode: Text.Wrap
+                }
+                GoldButton { text: "Append positive"; enabled: appRoot.selectedG4Prompt !== null; onClicked: appRoot.applyG4Prompt(false, true) }
+                GoldButton { text: "Apply positive"; active: true; enabled: appRoot.selectedG4Prompt !== null; onClicked: appRoot.applyG4Prompt(false, false) }
+                GoldButton { text: "Apply both"; enabled: appRoot.selectedG4Prompt !== null; onClicked: appRoot.applyG4Prompt(true, false) }
+            }
+        }
+    }
+
+    Popup {
         id: presetPopup
         x: Math.round((appRoot.width - width) / 2)
         y: Math.round((appRoot.height - height) / 2)
