@@ -1499,7 +1499,9 @@ ApplicationWindow {
                                                 Text { width: parent.width; text: (modelData.collection || "Preset") + " · " + (modelData.category || "General"); color: appRoot.gold; font.pixelSize: 14; elide: Text.ElideRight }
                                                 Text {
                                                     width: parent.width
-                                                    text: modelData.source ? "SKELETON + FAMILY SETTINGS" : "CHOOSE SKELETON · FAMILY SETTINGS"
+                                                    text: modelData.source ? "SKELETON + FAMILY SETTINGS"
+                                                        : (modelData.collection === "G4 Prompt Library" ? "TEXT PROMPT · OPTIONAL POSE REFERENCE"
+                                                        : (modelData.collection === "G4 Camera Cues" ? "CAMERA CUE · PROMPT GUIDANCE" : "CHOOSE SKELETON · FAMILY SETTINGS"))
                                                     color: modelData.source ? appRoot.success : appRoot.gold
                                                     font.pixelSize: 12
                                                     font.bold: true
