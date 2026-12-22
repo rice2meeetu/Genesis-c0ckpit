@@ -617,6 +617,9 @@ ApplicationWindow {
         selectedPoseName = "No pose selected"
         selectedPoseCategory = ""
         selectedPosePrompt = ""
+        selectedPoseSourceKind = ""
+        selectedPoseExactPromptIds = []
+        selectedPoseFuzzyPromptCount = 0
         if (!requiresSkeleton) {
             selectedPresetPayload = null
             selectedPresetName = "No preset selected"
