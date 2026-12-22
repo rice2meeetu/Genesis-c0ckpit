@@ -148,6 +148,12 @@ ApplicationWindow {
     readonly property var photoBannerSources: [photoOneSource, photoTwoSource, photoThreeSource, photoFourSource]
     readonly property int bannerMode: 0 // Full-width MP4 banner
     property var poseModel: typeof poseItems !== "undefined" ? poseItems : []
+    property var g4PoseModel: typeof g4PoseItems !== "undefined" ? g4PoseItems : []
+    property string poseCollection: "Original Images"
+    readonly property var activePoseItems: poseCollection === "G4 Keypoints" ? g4PoseModel : poseModel
+    property var selectedPoseExactPromptIds: []
+    property int selectedPoseFuzzyPromptCount: 0
+    property string selectedPoseSourceKind: ""
     property url selectedPoseSource: poseModel.length ? poseModel[0].source : ""
     property string selectedPoseName: poseModel.length ? poseModel[0].name : "Standing 001"
     property string selectedPoseCategory: poseModel.length ? poseModel[0].category : "Standing"
@@ -189,6 +195,7 @@ ApplicationWindow {
     property var g4NegativePresetRows: typeof g4NegativePresets !== "undefined" ? g4NegativePresets : []
     property var g4CameraAngleRows: typeof g4CameraAngles !== "undefined" ? g4CameraAngles : []
     property string g4PromptSearch: ""
+    property var g4PromptFilterIds: []
     property var selectedG4Prompt: null
 
     function filteredG4PromptRows() {
@@ -199,7 +206,8 @@ ApplicationWindow {
             var searchable = [row.name, row.category, row.camera, row.platform,
                               row.positive, row.negative, row.source,
                               row.historical_success].join(" ").toLowerCase()
-            if (!query || searchable.indexOf(query) >= 0)
+            var linked = !g4PromptFilterIds.length || g4PromptFilterIds.indexOf(String(row.id)) >= 0
+            if (linked && (!query || searchable.indexOf(query) >= 0))
                 result.push(row)
         }
         return result
