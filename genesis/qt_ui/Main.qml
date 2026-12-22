@@ -159,6 +159,8 @@ ApplicationWindow {
     property var generationModel: typeof generationProfiles !== "undefined" ? generationProfiles : []
     property int selectedGenerationIndex: 0
     readonly property var selectedGenerationProfile: generationModel.length ? generationModel[selectedGenerationIndex] : ({label:"No local model", model:"", note:"No compatible local model found", loras:["None"], ready:false, runnable:false})
+    readonly property var selectedLoraCatalog: selectedGenerationProfile.loraCatalog || ({})
+    readonly property var selectedLoraDetails: selectedLoraCatalog[selectedLoraOne] || ({})
     property string selectedLoraOne: "None"
     property string selectedLoraTwo: "None"
     property url generationSource: ""
@@ -1146,7 +1148,24 @@ ApplicationWindow {
                                             enabled: false
                                         }
                                     }
-                                    Text { x: 220; y: 84; width: parent.width - 232; text: appRoot.selectedGenerationProfile.note + "  ·  Triggers: " + appRoot.activeLoraTriggers; color: appRoot.textDim; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text {
+                                        x: 220; y: 84; width: parent.width - 232
+                                        text: appRoot.selectedGenerationProfile.note
+                                            + "  ·  Triggers: " + appRoot.activeLoraTriggers
+                                            + (appRoot.selectedLoraOne !== "None" ? "  ·  Family: " + (appRoot.selectedLoraDetails.family || "Unknown") : "")
+                                        color: appRoot.textDim; font.pixelSize: 12; elide: Text.ElideRight
+                                    }
+                                    MouseArea {
+                                        x: 220; y: 80; width: parent.width - 232; height: 26
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.NoButton
+                                        ToolTip.visible: containsMouse && appRoot.selectedLoraOne !== "None"
+                                        ToolTip.text: "LoRA: " + appRoot.selectedLoraOne
+                                            + "\nFamily: " + (appRoot.selectedLoraDetails.family || "Unknown")
+                                            + "\nMetadata hint: " + (appRoot.selectedLoraDetails.metadataHint || "unknown")
+                                            + "\nTrigger words: " + ((appRoot.selectedLoraDetails.triggers || []).join(", ") || "Not recorded")
+                                            + "\nUsage: " + (appRoot.selectedLoraDetails.help || "No description recorded.")
+                                    }
                                 }
                                 GoldPanel {
                                     Layout.fillWidth: true; Layout.preferredHeight: 194
