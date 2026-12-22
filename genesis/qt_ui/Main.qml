@@ -1309,6 +1309,15 @@ ApplicationWindow {
                                     GoldPanel {
                                         Layout.fillWidth: true; Layout.fillHeight: true
                                         SmallLabel { x: 10; y: 8; text: "Prompt" }
+                                        GoldButton {
+                                            x: parent.width - 152; y: 3; width: 140; height: 28
+                                            text: "Prompt Library"
+                                            onClicked: {
+                                                appRoot.g4PromptSearch = ""
+                                                appRoot.selectedG4Prompt = null
+                                                g4PromptPopup.open()
+                                            }
+                                        }
                                         TextArea { x: 8; y: 30; width: parent.width - 16; height: parent.height - 36; wrapMode: TextEdit.Wrap; color: appRoot.textMain; font.pixelSize: 14; background: Rectangle { color: "transparent" } text: appRoot.selectedPosePrompt; placeholderText: "Select a pose or enter a prompt"; onTextChanged: if (activeFocus) appRoot.selectedPosePrompt = text }
                                     }
                                     GoldPanel {
