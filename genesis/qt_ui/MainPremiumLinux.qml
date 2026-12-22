@@ -319,12 +319,30 @@ ApplicationWindow {
         if (!name || name === "None") return ""
         var profile = selectedGenerationProfile
         var guide = profile && profile.loraHelp ? profile.loraHelp[name] : ""
+        var catalogue = profile && profile.loraCatalog ? profile.loraCatalog[name] : ({})
         var triggers = profile && profile.triggers ? profile.triggers[name] : []
+        var family = catalogue && catalogue.family ? catalogue.family : "Unknown"
+        var metadataHint = catalogue && catalogue.metadataHint ? catalogue.metadataHint : "unknown"
+        var usage = catalogue && catalogue.help ? catalogue.help : guide
         var promptHelp = triggers && triggers.length
             ? "Verified activation: " + triggers.join(", ") + ". Add to prompt only if useful."
             : "No verified trigger phrase for this file; do not invent one."
-        return (guide || "Exact-file information unavailable; compare results at low strength.")
+        return "Family: " + family + " · metadata: " + metadataHint
+            + "\n" + (usage || "Exact-file information unavailable; compare results at low strength.")
             + "\n" + promptHelp
+    }
+
+    function applyG4NegativePreset() {
+        if (modelZeroesNegativePrompt) {
+            generationNegativePrompt = ""
+            presetSettingsNote = "Negative conditioning is zeroed for this Qwen route."
+            return
+        }
+        var index = selectedG4NegativePresetIndex
+        if (index < 0 || index >= g4NegativePresetRows.length)
+            return
+        generationNegativePrompt = String(g4NegativePresetRows[index].negative || "")
+        presetSettingsNote = "G4 negative preset applied: " + String(g4NegativePresetRows[index].name || g4NegativePresetRows[index].id)
     }
 
     function selectedLoraTriggerText() {
@@ -678,6 +696,9 @@ ApplicationWindow {
         selectedPoseThumbnail = row.thumbnail || row.source || ""
         selectedPoseName = row.name || "Pose"
         selectedPoseCategory = row.category || ""
+        selectedPoseSourceKind = String(row.sourceKind || "")
+        selectedPoseExactPromptIds = row.exactPromptIds || []
+        selectedPoseFuzzyPromptCount = Number(row.fuzzyPromptCount || 0)
         // Selecting a bone image after a text preset keeps its model-specific
         // prompt. Selecting just a bone image uses that image's own metadata.
         var keepTextPreset = selectedPresetPayload && !selectedPresetPayload.source && selectedPresetName.length > 0
@@ -705,6 +726,8 @@ ApplicationWindow {
             var collection = String(row.collection || "")
             var label = String(row.label || row.name || "")
             if (presetCategory !== "All" && collection !== presetCategory && category !== presetCategory)
+                continue
+            if (presetFilterPromptIds.length && presetFilterPromptIds.indexOf(String(row.sourcePromptId || "")) < 0)
                 continue
             // Authored JSON prompts are searchable even when the source
             // skeleton's file name is a numeric/opaque pose ID.
