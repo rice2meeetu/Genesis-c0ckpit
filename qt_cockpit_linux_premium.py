@@ -183,13 +183,14 @@ def main() -> int:
     context.setContextProperty("genesisAssetRoot", QUrl.fromLocalFile(str(ASSET_ROOT) + "/"))
     context.setContextProperty("genesisUiRoot", QUrl.fromLocalFile(str(UI_ROOT) + "/"))
     pose_rows = load_pose_items(limit=600)
-    context.setContextProperty("poseItems", pose_rows)
     try:
         from genesis.g4_pose_library import load_g4_pose_items
         g4_pose_rows = load_g4_pose_items(limit=226)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         g4_pose_rows = []
         print(f"G4 keypoint pose library unavailable: {exc}", file=sys.stderr)
+    pose_rows.extend(g4_pose_rows)
+    context.setContextProperty("poseItems", pose_rows)
     context.setContextProperty("g4PoseItems", g4_pose_rows)
     try:
         from genesis.g4_pose_prompt_index import G4PosePromptIndex
@@ -203,8 +204,53 @@ def main() -> int:
     context.setContextProperty("g4PromptCatalogue", g4_prompt_rows)
     context.setContextProperty("g4NegativePresets", g4_negative_presets)
     context.setContextProperty("g4CameraAngles", g4_camera_angles)
+    curated_rows = load_curated_pose_presets(pose_rows=pose_rows)
+    for row in g4_prompt_rows:
+        prompt_id = str(row.get("id") or "")
+        positive = str(row.get("positive") or "").strip()
+        if not prompt_id or not positive:
+            continue
+        curated_rows.append({
+            "id": "g4-prompt:" + prompt_id,
+            "sourcePromptId": prompt_id,
+            "label": "G4 · " + str(row.get("name") or prompt_id),
+            "name": str(row.get("name") or prompt_id),
+            "category": str(row.get("category") or "General"),
+            "collection": "G4 Prompt Library",
+            "prompt": positive,
+            "negativePrompt": str(row.get("negative") or ""),
+            "promptSource": "G4_UNIFIED_PROMPT_CATALOGUE",
+            "promptTemplateId": prompt_id,
+            "sourceMetadata": {
+                "attribution": "G4 prompt catalog · " + str(row.get("source_catalog") or row.get("source") or "historical source"),
+                "historical_success": str(row.get("historical_success") or ""),
+                "duplicate_source_ids": list(row.get("original_ids") or []),
+            },
+            "duplicateCount": int(row.get("duplicate_count") or 0),
+            "historicalSuccess": str(row.get("historical_success") or ""),
+            "requiresPoseSelection": False,
+        })
+    for row in g4_camera_angles:
+        cue_id = str(row.get("id") or row.get("name") or "")
+        cue = str(row.get("prompt") or "").strip()
+        if not cue_id or not cue:
+            continue
+        curated_rows.append({
+            "id": "g4-camera:" + cue_id,
+            "label": "Camera · " + str(row.get("name") or cue_id),
+            "name": str(row.get("name") or cue_id),
+            "category": "Camera",
+            "collection": "G4 Camera Cues",
+            "prompt": cue,
+            "negativePrompt": "",
+            "promptSource": "G4_CAMERA_CUE",
+            "sourceMetadata": {"attribution": "G4 camera-angle cue"},
+            "requiresPoseSelection": False,
+        })
+    context.setContextProperty("curatedPosePresets", curated_rows)
     context.setContextProperty("grokPresetItems", load_grok_preset_items())
-    context.setContextProperty("curatedPosePresets", load_curated_pose_presets(pose_rows=pose_rows))
+    context.setContextProperty("runtimeStatus", load_runtime_status(probe_remote=False))
+
     context.setContextProperty("generationProfiles", [])
     context.setContextProperty("runtimeStatus", load_runtime_status(probe_remote=False))
 
