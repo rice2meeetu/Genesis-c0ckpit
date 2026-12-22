@@ -3,6 +3,8 @@
 import configparser
 import shlex
 import unittest
+
+from genesis import integrations
 from pathlib import Path
 
 
@@ -45,6 +47,15 @@ class ComfyRuntimeProfileTests(unittest.TestCase):
         self.assertNotIn("--disable-mmap", source)
         self.assertNotIn("--disable-pinned-memory", source)
         self.assertNotIn("--disable-dynamic-vram", source)
+
+    def test_comfy_and_llama_runtime_candidates_are_vendor_neutral(self):
+        self.assertEqual(
+            integrations.COMFYUI_PYTHON_CANDIDATES[0],
+            integrations.COMFYUI_ROOT / ".venv/bin/python",
+        )
+        self.assertFalse(any("rocm" in str(path).casefold() for path in integrations.COMFYUI_PYTHON_CANDIDATES))
+        self.assertIn("/build/bin/llama-server", str(integrations.LLAMA_BINARY))
+        self.assertNotIn("build-rocm", str(integrations.LLAMA_BINARY))
 
     def test_runtime_and_local_endpoint_are_preserved(self):
         self.assertEqual(self.command[:2], [
