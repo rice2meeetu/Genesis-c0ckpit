@@ -148,7 +148,7 @@ REMOTE_KLEIN_REFERENCE_WORKFLOWS = {REMOTE_KLEIN9B_WORKFLOW, REMOTE_PORNMASTER_V
 STAGE_1_WORKFLOW = REFERENCE_WORKFLOW_ROOT / "STAGE_1_PHR00T_POSE.json"
 REMOTE_SDXL_T2I_WORKFLOW = REFERENCE_WORKFLOW_ROOT / "GENESIS_SDXL_SHARED_T2I.json"
 REMOTE_SDXL_POSE_CONTROLNET = "OpenPoseXL2.safetensors"
-STAGE_3_WORKFLOW = REFERENCE_WORKFLOW_ROOT / "STAGE_3_REACTOR_ROCM.json"
+STAGE_3_WORKFLOW = REFERENCE_WORKFLOW_ROOT / "STAGE_3_REACTOR_UNVERIFIED.json"
 FOUR_B_SOURCE_WORKFLOW = WORKFLOW_ROOT / "FLUX2_Klein_Deepthroat_FaceSwap.json"
 UPSCALE_WORKFLOW = REFERENCE_WORKFLOW_ROOT / "SD_UPSCALE_REFERENCE.json"
 UPSCALE_REQUIRED_ASSETS = {
@@ -1807,9 +1807,8 @@ class GenerationBridge(QObject):
         self._stage_three_engine = "reactor_inswapper"
         # Job-scoped engine is separate from the selection shown in the UI.
         self._active_stage_three_engine = None
-        # Installed MIGraphX provider is opt-in until a full GPU inference
-        # passes on this hardware. An offline neutral-image test timed out
-        # after 150s despite a clean kernel preflight (2026-10-15).
+        # FaceFusion currently uses its verified CPU provider. CUDA execution stays
+        # unavailable until an NVIDIA-specific provider test passes.
         self._facefusion_provider = "cpu"
         self._cancel_requested = False
         self._active_client = None
