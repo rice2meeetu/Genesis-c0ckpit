@@ -15,7 +15,7 @@ root = Path(os.environ.get(
     str(Path.home() / "AI/ComfyUI/models/insightface"),
 )).expanduser()
 providers = ort.get_available_providers()
-preferred = [name for name in ("ROCMExecutionProvider", "CPUExecutionProvider") if name in providers]
+preferred = [name for name in ("CUDAExecutionProvider", "CPUExecutionProvider") if name in providers]
 if not preferred:
     raise SystemExit("No supported ONNX Runtime provider is available")
 with contextlib.redirect_stdout(sys.stderr):
