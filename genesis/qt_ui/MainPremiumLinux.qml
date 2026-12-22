@@ -51,9 +51,7 @@ ApplicationWindow {
         {icon:"⌂", label:"Home", page:14},
         {icon:"▣", label:"Image Generation", page:0},
         {icon:"♙", label:"Characters", page:15},
-        {icon:"✧", label:"Grok Imagine", page:13},
         {icon:"✦", label:"Media Tools", page:3},
-        {icon:"●", label:"Camera Hub", page:5},
         {icon:"⚙", label:"System Tools", page:7},
         {icon:"☷", label:"Settings", page:10}
     ]
@@ -1834,53 +1832,26 @@ ApplicationWindow {
                                 ColumnLayout {
                                     width: generationSettings.availableWidth
                                     spacing: 8
-                                    SectionLabel { text: "3 · MODEL / WORKFLOW" }
-                                    ComboBox { implicitHeight: 44;
+                                    SectionLabel { text: "3 · LOCAL MODEL / WORKFLOW" }
+                                    Text {
                                         Layout.fillWidth: true
-                                        model: ["AUTO", "LOCAL", "RUNPOD"]
-                                        currentIndex: model.indexOf(backendBridge.mode)
-                                        enabled: !genesisBridge.busy
-                                        onActivated: backendBridge.setMode(currentText)
-                                    }
-                                    Text { Layout.fillWidth: true; text: backendBridge.message; color: appRoot.textDim; wrapMode: Text.Wrap; font.pixelSize: 14 }
-                                    TextField {
-                                        id: runpodEndpoint
-                                        Layout.fillWidth: true
-                                        text: backendBridge.endpoint
-                                        placeholderText: "RunPod ComfyUI URL or pod ID"
-                                        enabled: !genesisBridge.busy
-                                        selectByMouse: true
-                                    }
-                                    GridLayout {
-                                        Layout.fillWidth: true
-                                        columns: generationSettings.availableWidth < 290 ? 1 : 2
-                                        columnSpacing: 6
-                                        rowSpacing: 6
-                                        GButton { text: "Save endpoint"; enabled: !genesisBridge.busy; onClicked: backendBridge.setEndpoint(runpodEndpoint.text) }
-                                        GButton {
-                                            text: backendBridge.connected ? "Connected" : "Connect RunPod"
-                                            enabled: !genesisBridge.busy && !backendBridge.checking && !backendBridge.connected
-                                            onClicked: backendBridge.connectRemote()
-                                        }
-                                        GButton {
-                                            text: "Disconnect"
-                                            enabled: !genesisBridge.busy && backendBridge.connected
-                                            onClicked: backendBridge.disconnectRemote()
-                                        }
-                                        GButton {
-                                            text: backendBridge.checking ? "Checking…" : "Refresh"
-                                            enabled: backendBridge.connected && !backendBridge.checking
-                                            onClicked: backendBridge.refresh()
-                                        }
+                                        text: "LOCAL COMFYUI ONLY · RTX 5060 Ti 16GB · CUDA validation pending"
+                                        color: appRoot.brightGold
+                                        font.pixelSize: 13
+                                        wrapMode: Text.Wrap
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: backendBridge.connected
-                                            ? "RunPod connection active. Disconnect stops GENESIS remote polling."
-                                            : "RunPod disconnected by default. GENESIS will not contact the saved endpoint until Connect RunPod is pressed."
-                                        color: backendBridge.connected ? appRoot.gold : appRoot.textDim
-                                        font.pixelSize: 14
+                                        text: backendBridge.message
+                                        color: appRoot.textDim
                                         wrapMode: Text.Wrap
+                                        font.pixelSize: 12
+                                    }
+                                    GButton {
+                                        Layout.fillWidth: true
+                                        text: backendBridge.checking ? "Checking local ComfyUI…" : "Refresh local model catalog"
+                                        enabled: !genesisBridge.busy && !backendBridge.checking
+                                        onClicked: backendBridge.refresh()
                                     }
                                     Text {
                                         Layout.fillWidth: true
@@ -2644,40 +2615,7 @@ ApplicationWindow {
                     onCanvasRequested: function(imageUrl) { appRoot.editSource = imageUrl; appRoot.pageIndex = 8 }
                 }
 
-                Item {
-                    ColumnLayout { anchors.fill: parent; spacing: 10
-                        Panel { Layout.fillWidth:true; Layout.fillHeight:true; ColumnLayout { anchors.fill:parent; anchors.margins:16; spacing:10
-                            RowLayout { Layout.fillWidth:true; Text { Layout.fillWidth:true; text:"CAMERA HUB"; color:appRoot.brightGold; font.pixelSize:18; font.bold:true } Text { text:"LOCAL CAMERAS"; color:appRoot.textDim; font.pixelSize:10; font.letterSpacing:1.2 } }
-                            RowLayout {
-                                GButton { text: "Refresh Cameras"; onClicked: moduleBridge.refreshCameras() }
-                                Text { text: moduleBridge.cameraStreams.length + " streams"; color: appRoot.textDim }
-                            }
-                            GridLayout {
-                                objectName: "cameraStreamGrid"
-                                Layout.fillWidth: true; Layout.fillHeight: true
-                                columns: width < 900 ? 1 : 2
-                                rowSpacing: 10; columnSpacing: 10
-                                Repeater {
-                                    model: moduleBridge.cameraStreams
-                                    Rectangle {
-                                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 200
-                                        color: "#080808"; border.color: appRoot.line
-                                        ColumnLayout {
-                                            anchors.fill: parent; anchors.margins: 5
-                                            Text { text: modelData.name; color: appRoot.textMain }
-                                            Loader { Layout.fillWidth: true; Layout.fillHeight: true
-                                                active: appRoot.pageIndex === 5 && !privacyMode
-                                                sourceComponent: Component { WebEngineView { url: modelData.url; backgroundColor: "#080808" } }
-                                            }
-                                        }
-                                    }
-                                }
-                                Text { visible: moduleBridge.cameraStreams.length === 0; text: "Refresh cameras, or start the camera service with Open Camera Hub."; color: appRoot.textDim; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            }
-                            GButton { Layout.preferredWidth: implicitWidth; text:"Open Camera Hub"; active:true; onClicked:moduleBridge.triggerAction("camera hub") }
-                        } }
-                    }
-                }
+                Item { objectName: "disabledCameraHubPage" }
 
                 // Page 6 intentionally retired; retained as an empty slot to preserve stable page indices.
                 Item { }
@@ -2844,10 +2782,8 @@ ApplicationWindow {
                                 objectName: "homeCardRepeater"
                                 model: [
                                     {title: "Image Generation", artwork: "../assets/home_buttons/panel-06-duplicate-lab.jpg", icon: "▣", detail: "Create with your models, references and workflows", page: 0},
-                                    {title: "GENESIS Mungbean", artwork: "../assets/home_buttons/panel-03-face-studio.jpg", icon: "✧", detail: "Open the Grok-style image and video studio", page: 13},
                                     {title: "Canvas", artwork: "../assets/home_buttons/genesis-cockpit-banner-left-poster.jpg", icon: "⤢", detail: "Arrange layers, resize images and prepare cutouts", page: 8},
                                     {title: "Media Tools", artwork: "../assets/home_buttons/panel-05-photo-organiser.jpg", icon: "✦", detail: "Browse, organise and work with your media", page: 3},
-                                    {title: "Camera Hub", artwork: "../assets/home_buttons/panel-08-camera-hub.png", icon: "●", detail: "Open your cameras and live views", page: 5},
                                     {title: "System Tools", artwork: "../assets/home_buttons/genesis-cockpit-banner-right-poster.jpg", icon: "⚙", detail: "Check services, models and storage", page: 7}
                                 ]
                                 Button {
