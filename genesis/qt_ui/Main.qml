@@ -185,6 +185,71 @@ ApplicationWindow {
     property string generationSpeed: "Fast"
     property string activePresetStatus: "Choose a Grok camera guide or pose preset."
     property string activeGrokPreset: ""
+    property var g4PromptRows: typeof g4PromptCatalogue !== "undefined" ? g4PromptCatalogue : []
+    property var g4NegativePresetRows: typeof g4NegativePresets !== "undefined" ? g4NegativePresets : []
+    property var g4CameraAngleRows: typeof g4CameraAngles !== "undefined" ? g4CameraAngles : []
+    property string g4PromptSearch: ""
+    property var selectedG4Prompt: null
+
+    function filteredG4PromptRows() {
+        var query = g4PromptSearch.trim().toLowerCase()
+        var result = []
+        for (var i = 0; i < g4PromptRows.length; ++i) {
+            var row = g4PromptRows[i]
+            var searchable = [row.name, row.category, row.camera, row.platform,
+                              row.positive, row.negative, row.source,
+                              row.historical_success].join(" ").toLowerCase()
+            if (!query || searchable.indexOf(query) >= 0)
+                result.push(row)
+        }
+        return result
+    }
+
+    function applyG4Prompt(includeNegative, appendPositive) {
+        if (!selectedG4Prompt || !selectedG4Prompt.positive)
+            return
+        var positive = String(selectedG4Prompt.positive)
+        selectedPosePrompt = appendPositive && selectedPosePrompt.length
+            ? selectedPosePrompt + ", " + positive : positive
+        selectedPosePromptSource = "G4_UNIFIED_PROMPT_CATALOGUE"
+        var modelName = String(selectedGenerationProfile.model || "").toLowerCase()
+        if (includeNegative) {
+            if (modelName.indexOf("qwen") >= 0) {
+                selectedPoseNegativePrompt = ""
+                activePresetStatus = "G4 positive prompt loaded · selected Qwen route zeroes negative conditioning."
+            } else {
+                selectedPoseNegativePrompt = String(selectedG4Prompt.negative || "")
+                activePresetStatus = "G4 prompt loaded: " + selectedG4Prompt.name
+            }
+        } else {
+            activePresetStatus = "G4 positive prompt loaded: " + selectedG4Prompt.name
+        }
+        g4PromptPopup.close()
+    }
+
+    function appendG4CameraCue() {
+        var index = g4CameraPicker.currentIndex
+        if (index < 0 || index >= g4CameraAngleRows.length)
+            return
+        var cue = String(g4CameraAngleRows[index].prompt || "").trim()
+        if (cue.length && selectedPosePrompt.toLowerCase().indexOf(cue.toLowerCase()) < 0)
+            selectedPosePrompt = selectedPosePrompt.length ? selectedPosePrompt + ", " + cue : cue
+        activePresetStatus = "Camera cue appended · geometry and camera guidance only."
+    }
+
+    function applyG4NegativePreset() {
+        var index = g4NegativePicker.currentIndex
+        if (index < 0 || index >= g4NegativePresetRows.length)
+            return
+        var modelName = String(selectedGenerationProfile.model || "").toLowerCase()
+        if (modelName.indexOf("qwen") >= 0) {
+            selectedPoseNegativePrompt = ""
+            activePresetStatus = "Selected Qwen route zeroes negative conditioning; preset not applied."
+            return
+        }
+        selectedPoseNegativePrompt = String(g4NegativePresetRows[index].negative || "")
+        activePresetStatus = "Negative preset loaded: " + String(g4NegativePresetRows[index].name || g4NegativePresetRows[index].id)
+    }
 
     function setGenerationSpeed(name, size) {
         generationSpeed = name
