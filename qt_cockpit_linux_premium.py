@@ -25,7 +25,6 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtQml import QQmlApplicationEngine, QQmlExpression
 from PyQt6.QtWidgets import QApplication
 
-from genesis.assistant_bridge import AssistantBridge
 from genesis.media_bridge import MediaBridge
 from genesis.canvas_bridge import CanvasBridge
 from genesis.skeleton_editor import SkeletonEditorBridge
@@ -38,7 +37,6 @@ from qt_cockpit import (
     GenerationBridge,
     LayoutSettingsBridge,
     ModuleBridge,
-    RemoteRuntimeMonitor,
     load_curated_pose_presets,
     load_generation_profiles,
     load_grok_preset_items,
@@ -53,108 +51,37 @@ PAGE_INDEXES = {
     "workflow": 2,
     "media": 3,
     "photos": 4,
-    "cameras": 5,
     "entertainment": 6,
     "system": 7,
     "edit": 8,
     "posemaker": 9,
     "settings": 10,
-    "ai": 11,
     "face-swap": 12,
-    "grok": 13,
     "home": 14,
     "characters": 15,
 }
 
-AI_NAV_MARKER = '        {icon:"☷", label:"Settings", page:10}'
-STACK_END_MARKER = "\n            }\n        }\n    }\n}"
-FACE_SWAP_STACK_MARKER = "\n                // GENESIS_FACE_SWAP_PAGE"
-GROK_STACK_MARKER = "\n                // GENESIS_GROK_PAGE_INSERT"
-GROK_PAGE_QML = r"""
-                Item {
-                    objectName: "grokImagineWorkspace"
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 10
-                        Panel {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 16
-                                spacing: 10
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Text { Layout.fillWidth: true; text: "MUNGBEAN"; color: appRoot.brightGold; font.pixelSize: 20; font.bold: true }
-                                    Text { text: backendBridge.message; color: appRoot.textDim; font.pixelSize: 10; elide: Text.ElideRight; Layout.maximumWidth: 520 }
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "MUNGBEAN Grok-style image/video studio. It shares the GENESIS RunPod backend and keeps its own route-aware frontend."
-                                    color: appRoot.textMain
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    TextField {
-                                        Layout.fillWidth: true
-                                        text: backendBridge.endpoint
-                                        placeholderText: "RunPod ComfyUI URL or pod ID"
-                                        enabled: !genesisBridge.busy
-                                        selectByMouse: true
-                                        onEditingFinished: backendBridge.setEndpoint(text)
-                                    }
-                                    GButton { text: backendBridge.checking ? "Checking…" : "Refresh backend"; enabled: !backendBridge.checking; onClicked: backendBridge.refresh() }
-                                    GButton { text: "Open Mungbean"; active: true; onClicked: moduleBridge.triggerAction("grok imagine") }
-                                }
-                                Loader {
-                                    Layout.fillWidth: true; Layout.fillHeight: true
-                                    active: moduleBridge.studioUrl.length > 0 && appRoot.pageIndex === 13 && !privacyMode
-                                    sourceComponent: Component { WebEngineView { url: moduleBridge.studioUrl; backgroundColor: "#070707" } }
-                                }
-                                Text { visible: moduleBridge.studioUrl.length === 0; text: "Open Mungbean to load its full image/video workspace."; color: appRoot.textDim }
+FACE_SWAP_STACK_MARKER = "\\n                // GENESIS_FACE_SWAP_PAGE"
+GROK_STACK_MARKER = "\\n                // GENESIS_GROK_PAGE_INSERT"
 
-                            }
-                        }
-                    }
-                }
-"""
-
-AI_PAGE_QML = r'''
-                Item {
-                    objectName: "assistantWorkspace"
-                    FeeFeeChat {
-                        anchors.fill: parent
-                        bridge: assistantBridge
-                        onCollapseRequested: { appRoot.pageIndex = appRoot.lastWorkspacePage; appRoot.feefeeOpen = true }
-                    }
-                }
-'''
-
-
-
-FEEFEE_OVERLAY_QML = '\n    Item {\n        id: feefeeDock\n        parent: genesisScene\n        objectName: "feefeeDock"\n        anchors.left: parent.left; anchors.bottom: parent.bottom\n        anchors.leftMargin: 20; anchors.bottomMargin: 22\n        width: 96; height: 96; z: 100\n        visible: appRoot.pageIndex !== 11 && appRoot.pageIndex !== 8\n        Rectangle {\n            anchors.fill: parent; radius: 48\n            color: "#15130f"; border.color: "#c59b58"; border.width: 2\n            Image { anchors.fill: parent; anchors.margins: 7; source: "../assets/feefee-avatar-reference.jpg"; sourceClipRect: Qt.rect(164,0,514,514); fillMode: Image.PreserveAspectFit }\n        }\n        MouseArea {\n            anchors.fill: parent; cursorShape: Qt.PointingHandCursor\n            onClicked: appRoot.feefeeOpen = !appRoot.feefeeOpen\n        }\n        Accessible.name: "Open FeeFee chat"\n        Keys.onReturnPressed: appRoot.feefeeOpen = !appRoot.feefeeOpen\n        activeFocusOnTab: true\n        Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -15; text: "FeeFee"; color: "#e3c68f"; font.pixelSize: 11 }\n    }\n    FeeFeeChat {\n        id: feefeeQuickChat\n        parent: genesisScene\n        objectName: "feefeeQuickChat"\n        anchors.left: parent.left; anchors.bottom: parent.bottom\n        anchors.leftMargin: 128; anchors.bottomMargin: 22\n        width: Math.min(460, appRoot.width - 160)\n        height: Math.min(590, appRoot.height - 130)\n        z: 101\n        compact: true; bridge: assistantBridge\n        visible: appRoot.feefeeOpen && appRoot.pageIndex !== 11\n        onExpandRequested: { appRoot.feefeeOpen = false; appRoot.pageIndex = 11 }\n        onCollapseRequested: appRoot.feefeeOpen = false\n    }\n'
 
 def compose_premium_qml(source: str) -> str:
-    """Inject the dedicated GENESIS AI nav entry and page into the premium shell."""
-    if AI_NAV_MARKER not in source:
-        raise ValueError("Premium Linux QML settings nav marker changed.")
-    source = source.replace(
-        AI_NAV_MARKER,
-        '        {icon:"🐾", label:"AI Assistant", page:11},\n' + AI_NAV_MARKER,
-        1,
-    )
-    face_swap_start = source.find(FACE_SWAP_STACK_MARKER)
+    """Keep reserved page slots stable while excluding Assistant, Camera and MUNGBEAN."""
     if source.count(FACE_SWAP_STACK_MARKER) != 1:
         raise ValueError("Premium Linux QML Face Swap page boundary changed.")
-    # Keep the established page order: Assistant 11, Face Swap 12, Grok 13.
-    source = source[:face_swap_start] + AI_PAGE_QML + source[face_swap_start:]
     if source.count(GROK_STACK_MARKER) != 1:
-        raise ValueError("Premium Linux QML Grok page boundary changed.")
-    source = source.replace(GROK_STACK_MARKER, GROK_PAGE_QML + GROK_STACK_MARKER, 1)
-    root_end = source.rfind("\n}")
-    return source[:root_end] + FEEFEE_OVERLAY_QML + source[root_end:]
+        raise ValueError("Premium Linux QML MUNGBEAN page boundary changed.")
+    source = source.replace(
+        FACE_SWAP_STACK_MARKER,
+        '\\n                Item { objectName: "disabledAssistantPage" }\\n                // GENESIS_FACE_SWAP_PAGE',
+        1,
+    )
+    source = source.replace(
+        GROK_STACK_MARKER,
+        '\\n                Item { objectName: "disabledMungbeanPage" }\\n                // GENESIS_GROK_PAGE_INSERT',
+        1,
+    )
+    return source
 
 
 def main() -> int:
@@ -261,7 +188,6 @@ def main() -> int:
     layout_bridge = LayoutSettingsBridge(app)
     module_bridge = ModuleBridge(app)
     module_bridge.backend_router = backend_bridge
-    assistant_bridge = AssistantBridge(app)
     media_bridge = MediaBridge(app)
     media_bridge.backend_router = backend_bridge
     canvas_bridge = CanvasBridge(app)
@@ -271,7 +197,6 @@ def main() -> int:
     context.setContextProperty("genesisBridge", generation_bridge)
     context.setContextProperty("genesisLayout", layout_bridge)
     context.setContextProperty("moduleBridge", module_bridge)
-    context.setContextProperty("assistantBridge", assistant_bridge)
     context.setContextProperty("mediaBridge", media_bridge)
     context.setContextProperty("canvasBridge", canvas_bridge)
     skeleton_bridge = SkeletonEditorBridge(app)
