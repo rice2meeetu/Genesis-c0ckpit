@@ -13,8 +13,11 @@ on:
       - "genesis/gpu_face_worker.py"
       - "systemd/genesis-comfyui.service"
       - "genesis/g4_pose_prompt_index.py"
+      - "genesis/g4_pose_library.py"
+      - "genesis/reference/pose_maps/G4_POSE_KEYPOINT_LIBRARY_20261209.json"
       - "genesis/reference/prompt_maps/G4_UNIFIED_POSE_PROMPT_INDEX_20261209.json"
       - "tests/test_g4_pose_prompt_index.py"
+      - "tests/test_g4_pose_library.py"
       - "qt_cockpit.py"
       - "qt_cockpit_linux_premium.py"
       - "launch-qt-cockpit.sh"
@@ -55,7 +58,7 @@ jobs:
           python -m pip install PyQt6 PyQt6-WebEngine pytest psutil numpy Pillow
 
       - name: Compile premium launcher
-        run: python -m py_compile qt_cockpit.py qt_cockpit_linux_premium.py
+        run: python -m py_compile qt_cockpit.py qt_cockpit_linux_premium.py genesis/g4_pose_library.py
 
       - name: Verify premium UI contract
         run: python -m pytest tests/test_linux_premium_ui_contract.py -q
@@ -63,6 +66,8 @@ jobs:
         run: python -m pytest tests/test_qt_generation_profiles.py -k lora_catalogue_details -q
       - name: Verify unified pose prompt catalogue
         run: python -m unittest discover -s tests -p "test_g4_pose_prompt_index.py" -v
+      - name: Verify G4 keypoint pose library and skeleton previews
+        run: python -m unittest discover -s tests -p "test_g4_pose_library.py" -v
       - name: Verify NVIDIA-ready runtime profile and GPU fault latch
         run: |
           python -m unittest discover -s tests -p "test_comfyui_runtime_profile.py" -v
