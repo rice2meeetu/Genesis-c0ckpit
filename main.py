@@ -5225,7 +5225,13 @@ class PhotoStudio(tk.Tk):
 
     def open_model_asset_inventory(self):
         from genesis.asset_inventory import open_asset_inventory
-        open_asset_inventory(self, getattr(self, "asset_inventory_data", {}))
+        from genesis.lora_inventory_details import configured_lora_roots
+
+        open_asset_inventory(
+            self,
+            getattr(self, "asset_inventory_data", {}),
+            lora_roots=configured_lora_roots(),
+        )
 
     def _apply_generation_options(self, workflows, inventory, error=None):
         self.asset_inventory_data = dict(inventory or {})
