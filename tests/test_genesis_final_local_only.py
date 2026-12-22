@@ -12,7 +12,7 @@ class FakeGeneration(QObject):
 
 
 def test_backend_bridge_is_local_only_even_when_remote_methods_are_called():
-    QCoreApplication.instance() or QCoreApplication([])
+    app = QCoreApplication.instance() or QCoreApplication([])
     bridge = BackendBridge(FakeGeneration())
     bridge.setMode("RUNPOD")
     bridge.setEndpoint("https://example.invalid")
