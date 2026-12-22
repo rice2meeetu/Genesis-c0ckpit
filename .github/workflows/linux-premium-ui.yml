@@ -8,6 +8,9 @@ on:
       - "genesis/integrations.py"
       - "genesis/reference/pose_maker_app.py"
       - "genesis/model_registry.py"
+      - "genesis/gpu.py"
+      - "genesis/gpu_background_worker.py"
+      - "genesis/gpu_face_worker.py"
       - "systemd/genesis-comfyui.service"
       - "genesis/g4_pose_prompt_index.py"
       - "genesis/reference/prompt_maps/G4_UNIFIED_POSE_PROMPT_INDEX_20261209.json"
@@ -21,6 +24,7 @@ on:
       - "tests/test_integrations.py"
       - "tests/test_pr14_facefusion_safe_default_20261015.py"
       - "tests/test_pr14_worker_start_facefusion_20261015.py"
+      - "tests/test_nvidia_onnx_provider_config.py"
       - ".github/workflows/linux-premium-ui.yml"
   workflow_dispatch:
 
@@ -65,6 +69,8 @@ jobs:
           python -m unittest discover -s tests -p "test_integrations.py" -v
       - name: Verify FaceFusion CPU-only safety and worker routing
         run: python -m pytest tests/test_pr14_facefusion_safe_default_20261015.py tests/test_pr14_worker_start_facefusion_20261015.py -q
+      - name: Verify CUDA-first ONNX providers
+        run: python -m unittest discover -s tests -p "test_nvidia_onnx_provider_config.py" -v
 
       - name: Smoke premium QML shell
         run: |
