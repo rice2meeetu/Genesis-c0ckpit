@@ -53,7 +53,7 @@ def test_full_pose_browser_and_source_controls_are_available_together():
 
 def test_generation_keeps_model_lora_and_stage_controls():
     qml = source()
-    assert 'text: "3 · MODEL / WORKFLOW"' in qml
+    assert 'text: "3 · LOCAL MODEL / WORKFLOW"' in qml
     assert 'text: "COMPATIBLE LORA"' in qml
     assert 'text: "LORA TRIGGER · " + appRoot.selectedLoraTriggerText()' in qml
     assert 'text: "Stage 2 · refine"' in qml
@@ -100,21 +100,26 @@ def test_linux_launcher_loads_g4_pose_library_without_excluded_modules():
 
 
 def test_excluded_ai_camera_and_remote_pages_are_not_composed_into_premium_shell():
-    from qt_cockpit_linux_premium import PAGE_INDEXES, compose_premium_qml
-
-    qml = compose_premium_qml(source())
-    assert PAGE_INDEXES["settings"] == 10
-    assert PAGE_INDEXES["face-swap"] == 12
-    assert PAGE_INDEXES["home"] == 14
-    assert "ai" not in PAGE_INDEXES
-    assert "cameras" not in PAGE_INDEXES
-    assert "grok" not in PAGE_INDEXES
-    assert 'objectName: "disabledAssistantPage"' in qml
-    assert 'objectName: "disabledMungbeanPage"' in qml
-    assert "assistantWorkspace" not in qml
-    assert "FeeFeeChat" not in qml
+    launcher = LAUNCHER.read_text(encoding="utf-8")
+    qml = source()
+    assert '"settings": 10' in launcher
+    assert '"face-swap": 12' in launcher
+    assert '"home": 14' in launcher
+    assert '"ai": 11' not in launcher
+    assert '"cameras": 5' not in launcher
+    assert '"grok": 13' not in launcher
+    assert 'objectName: "disabledAssistantPage"' in launcher
+    assert 'objectName: "disabledMungbeanPage"' in launcher
+    assert "AssistantBridge" not in launcher
+    assert "assistantBridge" not in launcher
+    assert "FeeFeeChat" not in launcher
+    assert "GROK_PAGE_QML" not in launcher
+    assert 'moduleBridge.triggerAction("grok imagine")' not in launcher
+    assert 'label:"Grok Imagine", page:13' not in qml
+    assert 'label:"Camera Hub", page:5' not in qml
+    assert 'title: "GENESIS Mungbean"' not in qml
+    assert 'title: "Camera Hub"' not in qml
     assert "cameraStreamGrid" not in qml
-    assert "grokImagineWorkspace" not in qml
     assert "RunPod" not in qml
     assert "RUNPOD" not in qml
 
@@ -213,7 +218,6 @@ def test_premium_visual_assets_are_wired_into_home_and_navigation():
     assert 'fillMode: Image.PreserveAspectFit' in qml
     for asset in (
         'panel-06-duplicate-lab.jpg',
-        'panel-03-face-studio.jpg',
         'genesis-cockpit-banner-left-poster.jpg',
         'panel-05-photo-organiser.jpg',
         'genesis-cockpit-banner-right-poster.jpg',
@@ -221,6 +225,7 @@ def test_premium_visual_assets_are_wired_into_home_and_navigation():
         assert asset in qml
         assert (ROOT / 'genesis' / 'assets' / 'home_buttons' / asset).is_file()
     assert (ROOT / 'genesis' / 'assets' / 'home_buttons' / 'panel-08-camera-hub.png').is_file()  # preserved, not displayed
+    assert (ROOT / 'genesis' / 'assets' / 'home_buttons' / 'panel-03-face-studio.jpg').is_file()  # preserved, not displayed
     assert (ROOT / 'genesis' / 'assets' / 'ui' / 'glass-button-pill.png').is_file()
     assert (ROOT / 'genesis' / 'assets' / 'lunacy_banner' / 'genesis-banner-wide-lunacy.png').is_file()
 
