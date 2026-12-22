@@ -7,7 +7,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
-from .lora_catalogue import catalogue_entry
+from .lora_inventory_details import inventory_lora_details
 
 
 @dataclass(frozen=True)
@@ -85,9 +85,10 @@ def inventory_records(inventory):
 
 
 class AssetInventoryView(ttk.Frame):
-    def __init__(self, parent, inventory=None):
+    def __init__(self, parent, inventory=None, lora_roots=()):
         super().__init__(parent)
         self.records = inventory_records(inventory or {})
+        self.lora_roots = tuple(lora_roots)
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All assets")
 
@@ -138,7 +139,7 @@ class AssetInventoryView(ttk.Frame):
         if record.kind != "LoRA":
             self.details.configure(text="")
             return
-        entry = catalogue_entry(record.name)
+        entry = inventory_lora_details(record.name, self.lora_roots)
         self.details.configure(text=(
             f"Family: {entry['registered_family'] or 'Unknown'} · "
             f"Trigger hints: {', '.join(entry['triggers']) or 'Not recorded'}\n"
@@ -165,13 +166,13 @@ class AssetInventoryView(ttk.Frame):
         )
 
 
-def open_asset_inventory(parent, inventory):
+def open_asset_inventory(parent, inventory, lora_roots=()):
     win = tk.Toplevel(parent)
     win.title("GENESIS · Models & LoRAs")
     win.geometry("900x650")
     win.minsize(680, 440)
     win.transient(parent.winfo_toplevel())
-    view = AssetInventoryView(win, inventory)
+    view = AssetInventoryView(win, inventory, lora_roots)
     view.pack(fill="both", expand=True, padx=12, pady=12)
     ttk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 12))
     win.bind("<Escape>", lambda _: win.destroy())
