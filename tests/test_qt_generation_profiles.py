@@ -54,6 +54,27 @@ class QtGenerationProfileTests(unittest.TestCase):
         report = {"profiles": [{"name": "Missing", "ready": False, "evidence": {"MODEL": None}}]}
         self.assertEqual(build_generation_profiles(report, []), [])
 
+    def test_lora_catalogue_details_are_exposed_to_qml(self):
+        name = "flux2klein_body_version_a.safetensors"
+        report = {"profiles": [{
+            "name": "FLUX.2 Klein 9B Base",
+            "ready": True,
+            "evidence": {"MODEL": "/models/flux-2-klein-base-9b-Q4_K_M.gguf"},
+        }]}
+        details = {
+            "registered_family": "flux2_klein_9b",
+            "metadata_hint": "klein",
+            "triggers": ["verified_trigger"],
+            "help": "Model-only detail adapter.",
+        }
+        profile = build_generation_profiles(
+            report, [name], {name: ["verified_trigger"]}, {name: details}
+        )[0]
+        self.assertEqual(profile["loraCatalog"][name]["family"], "flux2_klein_9b")
+        self.assertEqual(profile["loraCatalog"][name]["metadataHint"], "klein")
+        self.assertEqual(profile["loraCatalog"][name]["triggers"], ["verified_trigger"])
+        self.assertEqual(profile["loraCatalog"][name]["help"], "Model-only detail adapter.")
+
     def test_compatible_lora_trigger_words_are_exposed_to_qml(self):
         report = {
             "profiles": [{
