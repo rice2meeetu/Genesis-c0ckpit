@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
 
 from genesis.backend_bridge import BackendBridge
