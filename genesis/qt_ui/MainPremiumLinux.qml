@@ -2711,7 +2711,7 @@ ApplicationWindow {
                                     Text { anchors.centerIn:parent; text:privacyMode ? "PRIVATE" : "FACE SWAP RESULT"; color:appRoot.textDim; font.pixelSize:16; visible:privacyMode || genesisBridge.previewUrl.length===0 }
                                 }
                                 GButton { Layout.preferredWidth: implicitWidth; text:genesisBridge.busy ? "RUNNING…" : "RUN REACTOR"; active:true; enabled:!genesisBridge.busy && appRoot.faceSwapTarget.toString().length>0 && appRoot.faceSwapSource.toString().length>0; onClicked:appRoot.runFaceSwap() }
-                                ComboBox { model: ["AMD GPU · MIGraphX (experimental)", "CPU · default"]; enabled: !genesisBridge.busy; currentIndex: genesisBridge.faceFusionProvider === "cpu" ? 1 : 0; onActivated: genesisBridge.setFaceFusionProvider(currentIndex === 0 ? "migraphx" : "cpu") }
+                                Text { text:"FaceFusion provider · CPU (verified)"; color:appRoot.textDim; font.pixelSize:11 }
                                 GButton { objectName: "faceFusionButton"; Layout.preferredWidth: implicitWidth; text:genesisBridge.busy ? "RUNNING…" : (genesisBridge.faceFusionAvailable ? "FACEFUSION · LOCAL IMAGE" : "FACEFUSION · NOT INSTALLED"); enabled:backendBridge.mode === 'LOCAL' && genesisBridge.faceFusionAvailable && !genesisBridge.busy && appRoot.faceSwapTarget.toString().length>0 && appRoot.faceSwapSource.toString().length>0; onClicked:genesisBridge.queueFaceFusion(appRoot.faceSwapTarget.toString(), appRoot.faceSwapSource.toString()) }
                                 GButton { Layout.preferredWidth: implicitWidth; text:"Open Full Size"; enabled:genesisBridge.previewUrl.length>0; onClicked:genesisBridge.openPreview() }
                             } }
