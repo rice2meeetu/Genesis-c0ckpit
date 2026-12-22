@@ -55,7 +55,7 @@ REGULAR_9B_WORKFLOWS = (
     Path("/mnt/AI-Storage/ComfyUI/workflows/Flux.2 Klein 9b Text To Image.json"),
     WORKFLOW_ROOT / "Flux.2 Klein 9b Text To Image.json",
 )
-EDIT_WORKFLOW = PROJECT_ROOT / "genesis" / "reference" / "pose_workflows" / "FLUXUP_IMG2IMG_RX9060.json"
+EDIT_WORKFLOW = PROJECT_ROOT / "genesis" / "reference" / "pose_workflows" / "FLUXUP_IMG2IMG_LOCAL.json"
 INPAINT_CHECKPOINT = "juggernautXL_ragnarokBy.safetensors"
 REGULAR_9B_MODEL = "flux-2-klein-base-9b-Q4_K_M.gguf"
 KV_9B_MODEL = "flux-2-klein-9b-kv-fp8.safetensors"
@@ -126,8 +126,8 @@ SUPPORTED_CREATE_MODELS = {
     FOUR_B_MODEL, REGULAR_9B_MODEL, KV_9B_MODEL, QWEN_MODEL, QWEN21_MODEL, LOCAL_AISHA_9B_MODEL,
     *REMOTE_SOURCE_MODELS, *REMOTE_CHECKPOINT_MODELS,
 }
-# Installed files and a valid graph do not verify memory/kernel safety on the
-# local 16 GB AMD GPU. Larger routes remain available on the selected RunPod.
+# Installed files and a valid graph do not verify memory safety on the
+# local 16 GB NVIDIA GPU. Larger routes remain blocked until a repeatable CUDA run.
 # Qwen Image 2.1 local source-reference generation was completed at 512/768,
 # but its 1024 Quality setting remains slow and is not a speed guarantee.
 LOCAL_SAFE_CREATE_MODELS = {FOUR_B_MODEL, QWEN_MODEL, QWEN21_MODEL, REMOTE_PHR00T_V23_Q2_MODEL} | REMOTE_SDXL_MODELS
@@ -325,13 +325,13 @@ def model_profile_settings(model_name: str, *, remote=False) -> dict:
         if model_name in (REMOTE_PHR00T_V23_MODELS | REMOTE_PHR00T_V23_CACHE_MODELS):
             result["qualityNote"] = "Phr00t Fast 1024x640 and Balanced 1344x832 use 4 steps/CFG 1.0 (one sampling pass). Quality keeps native 2264x1360 with the model's saved CFG 1.2. Smaller previews may lose fine detail; original image and pose references are unchanged."
             if model_name == REMOTE_PHR00T_V23_Q2_MODEL and not remote:
-                # The 16GB local AMD GPU is VRAM-limited at 3MP. Prefer a
-                # balanced start without silently reducing Quality itself.
+                # Keep the 16GB local NVIDIA profile conservative until CUDA
+                # benchmarks validate the larger native resolution.
                 result["preferredPreset"] = "Balanced"
         else:
             result["qualityNote"] = "Phr00t v19 Fast uses 4 steps/CFG 1.0; Balanced and Quality retain the verified 6-step consistency baseline. Lower preview resolutions trade off detail for speed."
             if model_name == QWEN_MODEL and not remote:
-                # v19 Q4 is a 12.43 GiB weight file on a 16 GiB AMD GPU.
+                # v19 Q4 is a 12.43 GiB weight file on a 16 GiB GPU.
                 # Cold loading is expensive and native VAE decoding may fall
                 # back to tiles. Prefer tested Fast for local previews while
                 # keeping 6-step Balanced/Quality available for consistency.
@@ -1133,8 +1133,8 @@ def build_create_prompt(
     lora_strengths: list[float] | None = None,
 ) -> dict:
     """Build one of the two live-validated Create graphs selected in QML."""
-    # Keep the RX 9060 local path conservative, but let the remote A100
-    # honor the full resolution range exposed by the premium UI.
+    # Keep the local 16 GB GPU path conservative until CUDA benchmarks
+    # validate higher memory budgets; remote routes retain their full range.
     max_dimension = 4096 if remote_url() else 1536
     width = max(256, min(max_dimension, int(width)))
     height = max(256, min(max_dimension, int(height)))
@@ -1861,7 +1861,7 @@ class GenerationBridge(QObject):
 
     @pyqtSlot(str)
     def setFaceFusionProvider(self, provider):
-        if provider in {'migraphx', 'cpu'} and not self._busy:
+        if provider == 'cpu' and not self._busy:
             self._facefusion_provider = provider
             self.statusChanged.emit()
 
@@ -1869,8 +1869,7 @@ class GenerationBridge(QObject):
     def _facefusion_python() -> Path:
         # Keep the availability indicator and launch path on the same runtime.
         ff_venv = integrations.FACEFUSION_ROOT / ".venv/bin/python"
-        return (ff_venv if ff_venv.is_file()
-                else Path.home() / "miniforge3/envs/facefusion-rocm/bin/python")
+        return ff_venv
 
     @pyqtProperty(bool, constant=True)
     def faceFusionAvailable(self) -> bool:
@@ -2706,11 +2705,9 @@ class GenerationBridge(QObject):
                     ff_config = ff_root / "facefusion.ini"
                     if not all(path.is_file() for path in (ff_python, ff_entry, ff_config)):
                         raise workflow_lab.ComfyError("Local NSFW FaceFusion runtime is unavailable.")
-                    provider = self._facefusion_provider
-                    if provider != "cpu":
-                        safe, detail = integrations.gpu_kernel_preflight()
-                        if not safe:
-                            raise workflow_lab.ComfyError(detail)
+                    # FaceFusion stays on its verified CPU provider until a CUDA
+                    # provider is explicitly installed and regression-tested.
+                    provider = "cpu"
                     swapped = Path(directory) / "facefusion-result.png"
                     command = [
                         str(ff_python), str(ff_entry), "headless-run",
@@ -2816,11 +2813,6 @@ class GenerationBridge(QObject):
             self._set_status("FaceFusion install is unavailable.")
             return
 
-        if self._facefusion_provider != 'cpu':
-            safe, detail = integrations.gpu_kernel_preflight()
-            if not safe:
-                self._set_status(detail)
-                return
         self._cancel_requested = False
         self._set_busy(True)
         self._set_status("Preparing FaceFusion · local image swap…")
@@ -2833,17 +2825,6 @@ class GenerationBridge(QObject):
     ) -> None:
         try:
             self._output_dir.mkdir(parents=True, exist_ok=True)
-            if self._facefusion_provider == 'migraphx':
-                probe = self._run_local_facefusion_command([str(ff_python), '-c',
-                    "import ctypes,sys; from pathlib import Path; import onnxruntime as ort; "
-                    "lib=ctypes.CDLL('/opt/rocm/lib/libamdhip64.so'); n=ctypes.c_int(); "
-                    "status=lib.hipGetDeviceCount(ctypes.byref(n)); "
-                    "sys.exit('AMD GPU is not accessible to this process') if status or n.value<1 else None; "
-                    "session=ort.InferenceSession('.assets/models/hyperswap_1a_256.onnx',providers=['MIGraphXExecutionProvider']); "
-                    "sys.exit('MIGraphX failed; CPU fallback is not allowed in GPU mode') if session.get_providers()[0]!='MIGraphXExecutionProvider' else None"],
-                    cwd=ff_entry.parent, timeout=300)
-                if probe.returncode:
-                    raise RuntimeError((probe.stdout or 'AMD GPU preflight failed').strip().splitlines()[-1])
             stamp = str(time.time_ns())
             suffix = target.suffix.lower() if target.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
             output = self._output_dir / f"GENESIS-FaceFusion-{stamp}{suffix}"
