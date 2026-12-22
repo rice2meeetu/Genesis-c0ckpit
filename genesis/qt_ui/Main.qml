@@ -1593,7 +1593,18 @@ ApplicationWindow {
                             }
                             Item { Layout.fillWidth: true }
                             GoldButton { text: "Presets"; Layout.preferredWidth: 100; onClicked: presetPopup.open() }
-                            GoldButton { text: "▦  Grid"; Layout.preferredWidth: 90; enabled: false }
+                            GoldButton {
+                                text: "Image poses · " + appRoot.poseModel.length
+                                Layout.preferredWidth: 190
+                                active: appRoot.poseCollection === "Original Images"
+                                onClicked: appRoot.poseCollection = "Original Images"
+                            }
+                            GoldButton {
+                                text: "G4 keypoints · " + appRoot.g4PoseModel.length
+                                Layout.preferredWidth: 190
+                                active: appRoot.poseCollection === "G4 Keypoints"
+                                onClicked: appRoot.poseCollection = "G4 Keypoints"
+                            }
                         }
                         RowLayout {
                             Layout.fillWidth: true; Layout.preferredHeight: 46
@@ -1606,9 +1617,11 @@ ApplicationWindow {
                             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
                             GoldPanel {
                                 Layout.preferredWidth: 205; Layout.fillHeight: true
-                                SmallLabel { x: 12; y: 12; text: "Categories" }
+                                SmallLabel { x: 12; y: 12; text: appRoot.poseCollection === "G4 Keypoints" ? "G4 Categories" : "Categories" }
                                 Column { x: 10; y: 42; spacing: 5
-                                    Repeater { model: ["All Poses          486", "Standing             172", "Sitting                  76", "Suspended           42", "Lying                    79", "Squatting            36", "Kneeling             33", "Split Leg              30", "All Fours             13", "Metal Stocks          5"]
+                                    Repeater { model: appRoot.poseCollection === "G4 Keypoints"
+                                        ? ["All G4 Poses        226", "Other                    72", "Doggy                  43", "Kneeling               37", "Cowgirl                30", "Lotus                    21", "Standing               15", "Extreme                  8"]
+                                        : ["All Poses          " + appRoot.poseModel.length, "Standing             172", "Sitting                  76", "Suspended           42", "Lying                    79", "Squatting            36", "Kneeling             33", "Split Leg              30", "All Fours             13", "Metal Stocks          5"]
                                         GoldButton { width: 185; height: 36; text: modelData; font.pixelSize: 13; enabled: false }
                                     }
                                 }
@@ -1617,7 +1630,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 columns: 4; rowSpacing: 8; columnSpacing: 8
                                 Repeater {
-                                    model: appRoot.poseModel
+                                    model: appRoot.activePoseItems
                                     GoldPanel {
                                         Layout.fillWidth: true; Layout.fillHeight: true
                                         Rectangle { anchors.fill: parent; anchors.margins: 5; color: index % 2 ? "#0b0b08" : "#100d07"
@@ -1634,6 +1647,9 @@ ApplicationWindow {
                                                 appRoot.selectedPoseName = modelData.name
                                                 appRoot.selectedPoseCategory = modelData.category
                                                 appRoot.selectedPoseId = modelData.poseId
+                                                appRoot.selectedPoseSourceKind = modelData.sourceKind || ""
+                                                appRoot.selectedPoseExactPromptIds = modelData.exactPromptIds || []
+                                                appRoot.selectedPoseFuzzyPromptCount = modelData.fuzzyPromptCount || 0
                                                 appRoot.selectedPosePrompt = modelData.prompt
                                                 if (appRoot.selectedCharacterId.length > 0) {
                                                     var identitySource = genesisBridge.characterIdentitySource(appRoot.selectedCharacterId)
@@ -1664,10 +1680,33 @@ ApplicationWindow {
                                     SmallLabel { text: "Pose Information" }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Category:  " + appRoot.selectedPoseCategory + "\nPose ID:  " + appRoot.selectedPoseId + "\nPrompt source:  " + appRoot.selectedPosePromptSource + "\n485 mapped poses · model-safe LoRA filtering"
+                                        text: "Category:  " + appRoot.selectedPoseCategory
+                                            + "\nPose ID:  " + appRoot.selectedPoseId
+                                            + "\nPrompt source:  " + appRoot.selectedPosePromptSource
+                                            + (appRoot.selectedPoseSourceKind === "G4_KEYPOINTS"
+                                                ? "\nExact prompt matches:  " + appRoot.selectedPoseExactPromptIds.length
+                                                    + "\nFuzzy suggestions for review:  " + appRoot.selectedPoseFuzzyPromptCount
+                                                : "\nExisting image-pose library · model-safe LoRA filtering")
                                         color: appRoot.textMain
                                         font.pixelSize: 12
                                         lineHeight: 1.2
+                                        wrapMode: Text.Wrap
+                                    }
+                                    GoldButton {
+                                        Layout.fillWidth: true
+                                        text: "Browse exact linked prompts · " + appRoot.selectedPoseExactPromptIds.length
+                                        enabled: appRoot.selectedPoseExactPromptIds.length > 0
+                                        onClicked: {
+                                            appRoot.g4PromptFilterIds = appRoot.selectedPoseExactPromptIds.slice()
+                                            appRoot.g4PromptSearch = ""
+                                            appRoot.selectedG4Prompt = null
+                                            g4PromptPopup.open()
+                                        }
+                                    }
+                                    SmallLabel {
+                                        visible: appRoot.selectedPoseSourceKind === "G4_KEYPOINTS" && appRoot.selectedPoseFuzzyPromptCount > 0
+                                        text: "Fuzzy prompt links stay review-only; none are selected automatically."
+                                        color: appRoot.textDim
                                         wrapMode: Text.Wrap
                                     }
                                     SmallLabel { text: "Camera / geometry preset" }
