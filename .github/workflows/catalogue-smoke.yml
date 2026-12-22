@@ -4,6 +4,7 @@ on:
     branches:
       - cleanup/genesis-consolidation-20261222
     paths:
+      - "genesis/asset_inventory.py"
       - "genesis/lora_catalogue.py"
       - "genesis/lora_metadata_hints.py"
       - "genesis/model_compatibility.py"
@@ -19,4 +20,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m py_compile genesis/asset_inventory.py
       - run: python -m unittest discover -s tests -p "test_lora_catalogue.py" -v
