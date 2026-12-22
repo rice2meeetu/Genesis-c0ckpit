@@ -1,5 +1,5 @@
 [Unit]
-Description=GENESIS existing ComfyUI NVIDIA CUDA backend
+Description=GENESIS local ComfyUI profile · NVIDIA CUDA validation pending
 Conflicts=genesis-llama.service genesis-assistant.service genesis-qwen.service genesis-voice.service
 ConditionPathExists=%h/AI/ComfyUI/.venv/bin/python
 ConditionPathExists=%h/AI/ComfyUI/main.py
