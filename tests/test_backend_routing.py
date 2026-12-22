@@ -77,13 +77,13 @@ def test_new_runpod_environment_takes_precedence(monkeypatch):
     assert remote_url() == 'https://paul-8189.proxy.runpod.net'
 
 
-def test_remote_identity_engines_fail_closed_without_reactor():
-    from genesis.backend_bridge import remote_identity_engines
-    assert remote_identity_engines({}) == []
+def test_local_identity_engines_fail_closed_without_reactor():
+    from genesis.backend_bridge import local_identity_engines
+    assert local_identity_engines({}) == []
     assert remote_identity_engines({'SomeFaceNode': {'input': {}}}) == []
 
 
-def test_remote_identity_engines_require_advertised_swap_weights():
+def test_local_identity_engines_require_advertised_swap_weights():
     from genesis.backend_bridge import remote_identity_engines
     info = {'ReActorFaceSwapOpt': {'input': {'required': {'swap_model': [[
         'inswapper_128.onnx', 'hyperswap_1a_256.onnx'
