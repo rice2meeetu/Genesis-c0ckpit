@@ -185,6 +185,13 @@ def main() -> int:
     pose_rows = load_pose_items(limit=600)
     context.setContextProperty("poseItems", pose_rows)
     try:
+        from genesis.g4_pose_library import load_g4_pose_items
+        g4_pose_rows = load_g4_pose_items(limit=226)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+        g4_pose_rows = []
+        print(f"G4 keypoint pose library unavailable: {exc}", file=sys.stderr)
+    context.setContextProperty("g4PoseItems", g4_pose_rows)
+    try:
         from genesis.g4_pose_prompt_index import G4PosePromptIndex
         g4_prompt_index = G4PosePromptIndex.load()
         g4_prompt_rows = g4_prompt_index.ui_rows()
