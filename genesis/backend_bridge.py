@@ -1,8 +1,7 @@
-"""Qt controls for model-aware Local/RunPod routing, with read-only background discovery."""
-import os
+"""Qt local-only model discovery and routing for the GENESIS FINAL build."""
 import threading
 from pathlib import Path
-from PyQt6.QtCore import QObject, QSettings, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 from genesis.backend_routing import Route, choose_route, normalize_endpoint, use_route
 
 
@@ -13,7 +12,7 @@ _REMOTE_IDENTITY_MODELS = {
 }
 
 
-def remote_identity_engines(info: dict) -> list[str]:
+def local_identity_engines(info: dict) -> list[str]:
     """Return only identity engines advertised by the live ReActor node schema.
 
     Fail closed when ReActor is absent or its swap-model choices are not exposed.
@@ -47,7 +46,6 @@ class BackendBridge(QObject):
     def __init__(self, generation, parent=None):
         super().__init__(parent)
         self.generation = generation
-        self.settings = QSettings('GENESIS', 'c0ckpit')
         # GENESIS FINAL runs local-only. Remote endpoints and saved RunPod
         # settings are deliberately ignored until remote routing is re-enabled.
         self._mode = 'LOCAL'
@@ -58,8 +56,7 @@ class BackendBridge(QObject):
         self._local_status = {'ready': False, 'comfyOnline': False, 'remote': False}
         self._remote_status = {'ready': False, 'comfyOnline': False, 'remote': True}
         self._running = False
-        # A saved endpoint alone never causes polling. Connection requires
-        # Connect or the explicit GENESIS_RUNPOD_AUTOCONNECT startup option.
+        # Remote connection methods remain inert for compatibility with old QML.
         self._connected = False
         self._local_safe = False
         self._revision = 0
@@ -175,7 +172,7 @@ class BackendBridge(QObject):
                                 row['poseReady'] = bool(row.get('ready') and
                                     cockpit.REMOTE_SDXL_POSE_CONTROLNET in pose_models and
                                     all(node in info for node in ("LoadImage", "ImageScale", "ControlNetApplyAdvanced")))
-                        engines = remote_identity_engines(info)
+                        engines = local_identity_engines(info)
                         status['identityEngines'] = engines
                         status['identityReady'] = bool(engines)
                     except Exception as exc:
@@ -201,11 +198,7 @@ class BackendBridge(QObject):
         self._publish()
 
     def resolve_operation(self, operation):
-        """Capture an online destination; workers validate exact workflow assets.
-
-        AUTO never starts services, and a failed operation never falls back to
-        another backend. Explicit LOCAL is still subject to the kernel guard.
-        """
+        """Capture a local destination; workers validate exact workflow assets."""
         if operation not in {'face_swap', 'edit', 'inpaint', 'upscale'}:
             raise ValueError('Unsupported routed operation: ' + operation)
         # Identity photographs/crops for manual and Stage 3 face swapping
@@ -213,7 +206,7 @@ class BackendBridge(QObject):
         if operation == 'face_swap':
             if self._local_safe and self._local_status.get('ready'):
                 return Route('LOCAL', '')
-            raise ValueError('Face swapping is local-only; connect a safe local ComfyUI with ReActor.')
+            raise ValueError('Face swapping requires a safe local ComfyUI with ReActor.')
         if self._local_safe and self._local_status.get('ready'):
             return Route('LOCAL', '')
         raise ValueError('Local ComfyUI is not ready or the GPU safety check is blocking this operation.')
@@ -239,38 +232,22 @@ class BackendBridge(QObject):
         rows = []
         for model in models:
             candidates = [row for row in sources if row['model'] == model]
+            source = candidates[0]
             try:
                 route = self.resolve(model)
-                source = next(row for row in candidates if not row.get('remote', False))
                 row = dict(source, destination=route.destination, routeReady=True, selectable=True)
             except ValueError as exc:
-                source = candidates[0]
-                # Backend reachability and workflow executability are separate facts.
-                # A model that is present in the live RunPod catalog still has a ready
-                # route even when its current workflow validation blocks generation.
-                route_ready = bool(
-                    self._mode == 'RUNPOD' and self._connected and self._endpoint
-                    and self._remote_status.get('ready') and source.get('remote')
-                    and source.get('ready') and source.get('runnable')
-                )
                 installed = bool(source.get('ready'))
-                if self._mode == 'LOCAL' and installed and not source.get('remote'):
-                    destination = 'LOCAL INSTALLED · GPU BLOCKED'
-                    note = 'Installed locally · workflow validated · execution disabled by the local GPU safety policy.'
-                elif (self._mode == 'RUNPOD' and self._connected and self._remote_status.get('ready')
-                      and source.get('remote') and not installed):
-                    destination = 'UNAVAILABLE ON RUNPOD'
-                    note = 'Configured · not present in the current RunPod ComfyUI catalog.'
-                elif (self._mode == 'RUNPOD' and self._connected and self._remote_status.get('ready')
-                      and source.get('remote') and installed):
-                    destination = 'INSTALLED · WORKFLOW UNAVAILABLE'
-                    note = source.get('note') or str(exc)
-                else:
-                    destination = 'INSTALLED · GPU BLOCKED' if installed else 'UNAVAILABLE'
-                    note = source.get('note') if not installed else str(exc)
-                row = dict(source, runnable=False, routeReady=route_ready, selectable=False,
-                           destination=destination, note=note)
-            row['label'] = row['label'].removeprefix('RunPod · ')
+                destination = 'INSTALLED · GPU BLOCKED' if installed else 'UNAVAILABLE'
+                note = source.get('note') or str(exc)
+                row = dict(
+                    source,
+                    runnable=False,
+                    routeReady=False,
+                    selectable=False,
+                    destination=destination,
+                    note=note,
+                )
             if not row['label'].endswith(' · ' + row['destination']):
                 row['label'] += ' · ' + row['destination']
             rows.append(row)
@@ -278,9 +255,7 @@ class BackendBridge(QObject):
         local = ('ready' if self._local_safe else 'safety blocked') if self._local_status.get('ready') else 'offline'
         self._message = f'Local {local} · remote routing disabled'
         status = dict(self._local_status)
-        # Only local ReActor is eligible for Stage 3. Preserve the generator's
-        # catalog separately so selecting RunPod cannot advertise its swap
-        # models as local face-swap capabilities.
+        # Only locally probed ReActor engines are eligible for Stage 3.
         status['generationIdentityEngines'] = list(status.get('identityEngines') or [])
         local_engines = (self._local_status.get('identityEngines') or []) if (
             self._local_safe and self._local_status.get('ready')) else []
