@@ -2,13 +2,14 @@ name: Linux Premium UI Verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, cleanup/genesis-consolidation-20261222]
     paths:
       - "genesis/qt_ui/**"
       - "qt_cockpit.py"
       - "qt_cockpit_linux_premium.py"
       - "launch-qt-cockpit.sh"
       - "tests/test_linux_premium_ui_contract.py"
+      - "tests/test_qt_generation_profiles.py"
       - ".github/workflows/linux-premium-ui.yml"
   workflow_dispatch:
 
@@ -43,6 +44,8 @@ jobs:
 
       - name: Verify premium UI contract
         run: python -m pytest tests/test_linux_premium_ui_contract.py -q
+      - name: Verify LoRA catalogue profile wiring
+        run: python -m pytest tests/test_qt_generation_profiles.py -k lora_catalogue_details -q
 
       - name: Smoke premium QML shell
         run: |
