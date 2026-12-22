@@ -1,0 +1,32 @@
+name: GENESIS consolidation checks
+
+on:
+  push:
+    branches:
+      - cleanup/genesis-consolidation-20261222
+    paths:
+      - "genesis/lora_metadata_hints.py"
+      - "tests/test_lora_metadata_hints.py"
+      - ".github/workflows/consolidation-smoke.yml"
+  pull_request:
+    branches:
+      - cleanup/genesis-consolidation-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lora-metadata-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: cleanup/genesis-consolidation-20261222
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run LoRA metadata unit tests
+        run: python -m unittest discover -s tests -p "test_lora_metadata_hints.py" -v
