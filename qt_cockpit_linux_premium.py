@@ -184,6 +184,13 @@ def main() -> int:
     context.setContextProperty("genesisUiRoot", QUrl.fromLocalFile(str(UI_ROOT) + "/"))
     pose_rows = load_pose_items(limit=600)
     context.setContextProperty("poseItems", pose_rows)
+    try:
+        from genesis.g4_pose_prompt_index import load_g4_prompt_catalogue
+        g4_prompt_rows = load_g4_prompt_catalogue()
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        g4_prompt_rows = []
+        print(f"G4 prompt catalogue unavailable: {exc}", file=sys.stderr)
+    context.setContextProperty("g4PromptCatalogue", g4_prompt_rows)
     context.setContextProperty("grokPresetItems", load_grok_preset_items())
     context.setContextProperty("curatedPosePresets", load_curated_pose_presets(pose_rows=pose_rows))
     context.setContextProperty("generationProfiles", [])
