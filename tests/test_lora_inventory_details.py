@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from genesis.lora_inventory_details import inventory_lora_details
+from genesis.lora_inventory_details import configured_lora_roots, inventory_lora_details
 
 
 class InventoryDetailsTests(unittest.TestCase):
@@ -23,6 +23,13 @@ class InventoryDetailsTests(unittest.TestCase):
             for name in ("missing.safetensors", "../outside.safetensors", "/absolute.safetensors"):
                 entry = inventory_lora_details(name, [d])
                 self.assertEqual(entry["metadata_hint"], "unknown")
+
+    def test_configured_roots(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            (base / "loras").mkdir()
+            roots = configured_lora_roots([base, base / "missing"])
+            self.assertEqual(roots, ((base / "loras").resolve(),))
 
     def test_symlink_escape(self):
         with tempfile.TemporaryDirectory() as d:
