@@ -62,6 +62,14 @@ class ComfyRuntimeProfileTests(unittest.TestCase):
         self.assertFalse((root / "systemd/genesis-comfyui-rx9060xt-warm-cache.service").exists())
         self.assertTrue((root / "systemd/genesis-comfyui.service").is_file())
 
+    def test_active_workflows_have_hardware_neutral_names(self):
+        root = Path(__file__).resolve().parents[1]
+        workflows = root / "genesis/reference/pose_workflows"
+        self.assertTrue((workflows / "FLUXUP_IMG2IMG_LOCAL.json").is_file())
+        self.assertTrue((workflows / "STAGE_3_REACTOR_UNVERIFIED.json").is_file())
+        self.assertFalse((workflows / "FLUXUP_IMG2IMG_RX9060.json").exists())
+        self.assertFalse((workflows / "STAGE_3_REACTOR_ROCM.json").exists())
+
     def test_runtime_and_local_endpoint_are_preserved(self):
         self.assertEqual(self.command[:2], [
             "%h/AI/ComfyUI/.venv/bin/python",
