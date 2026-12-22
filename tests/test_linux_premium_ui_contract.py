@@ -99,6 +99,26 @@ def test_linux_launcher_loads_g4_pose_library_without_excluded_modules():
     assert "RunPod" not in qml
 
 
+def test_excluded_ai_camera_and_remote_pages_are_not_composed_into_premium_shell():
+    from qt_cockpit_linux_premium import PAGE_INDEXES, compose_premium_qml
+
+    qml = compose_premium_qml(source())
+    assert PAGE_INDEXES["settings"] == 10
+    assert PAGE_INDEXES["face-swap"] == 12
+    assert PAGE_INDEXES["home"] == 14
+    assert "ai" not in PAGE_INDEXES
+    assert "cameras" not in PAGE_INDEXES
+    assert "grok" not in PAGE_INDEXES
+    assert 'objectName: "disabledAssistantPage"' in qml
+    assert 'objectName: "disabledMungbeanPage"' in qml
+    assert "assistantWorkspace" not in qml
+    assert "FeeFeeChat" not in qml
+    assert "cameraStreamGrid" not in qml
+    assert "grokImagineWorkspace" not in qml
+    assert "RunPod" not in qml
+    assert "RUNPOD" not in qml
+
+
 def test_local_assistant_preserves_chosen_model_split():
     assistant = ASSISTANT.read_text(encoding="utf-8")
     llama = LLAMA_SERVICE.read_text(encoding="utf-8")
