@@ -48,18 +48,11 @@ class BackendBridge(QObject):
         super().__init__(parent)
         self.generation = generation
         self.settings = QSettings('GENESIS', 'c0ckpit')
-        requested = os.environ.get('GENESIS_BACKEND_MODE', '')
-        legacy = os.environ.get('GENESIS_COMFY_URL', '')
-        self._mode = requested or ('RUNPOD' if legacy else str(self.settings.value('backend/mode', 'AUTO')))
-        if self._mode not in {'AUTO', 'LOCAL', 'RUNPOD'}:
-            self._mode = 'AUTO'
-        raw = os.environ.get('GENESIS_RUNPOD_URL', legacy or str(self.settings.value('backend/runpod_url', '')))
-        self._message = 'Checking available backends…'
-        try:
-            self._endpoint = normalize_endpoint(raw)
-        except ValueError as exc:
-            self._endpoint = ''
-            self._message = str(exc)
+        # GENESIS FINAL runs local-only. Remote endpoints and saved RunPod
+        # settings are deliberately ignored until remote routing is re-enabled.
+        self._mode = 'LOCAL'
+        self._endpoint = ''
+        self._message = 'Local ComfyUI only · NVIDIA CUDA validation pending'
         self._local = []
         self._remote = []
         self._local_status = {'ready': False, 'comfyOnline': False, 'remote': False}
@@ -93,11 +86,13 @@ class BackendBridge(QObject):
 
     @pyqtSlot(str)
     def setMode(self, mode):
-        if self.generation.busy or mode not in {'AUTO', 'LOCAL', 'RUNPOD'}:
+        if self.generation.busy:
             return
-        self._mode = mode
-        self.settings.setValue('backend/mode', mode)
+        self._mode = 'LOCAL'
+        if mode != 'LOCAL':
+            self._message = 'Only the local ComfyUI backend is enabled in GENESIS FINAL.'
         self._publish()
+        self.changed.emit()
 
     @pyqtSlot(str)
     def prepareModelRoute(self, model):
@@ -133,58 +128,34 @@ class BackendBridge(QObject):
 
     @pyqtSlot(str)
     def setEndpoint(self, value):
-        if self.generation.busy:
-            return
-        try:
-            endpoint = normalize_endpoint(value)
-        except ValueError as exc:
-            self._message = str(exc)
+        if not self.generation.busy:
+            self._endpoint = ''
+            self._connected = False
+            self._message = 'Remote backend configuration is disabled in GENESIS FINAL.'
             self.changed.emit()
-            return
-        self._endpoint = endpoint
-        self.settings.setValue('backend/runpod_url', endpoint)
-        self._revision += 1
-        self._remote = []
-        self._remote_status = {'ready': False, 'comfyOnline': False, 'remote': True}
-        self._publish()
-        if self._connected:
-            self.refresh()
 
     @pyqtSlot()
     def connectRemote(self):
-        if self.generation.busy or self._connected:
-            return
-        if not self._endpoint:
-            self._message = 'RunPod endpoint is not configured.'
-            self.changed.emit()
-            return
-        self._connected = True
-        self._revision += 1
-        self._remote = []
-        self._remote_status = {'ready': False, 'comfyOnline': False, 'remote': True}
-        self._message = 'Connecting to RunPod…'
-        self.timer.start()
+        self._connected = False
+        self._endpoint = ''
+        self._message = 'Remote backend connections are disabled in GENESIS FINAL.'
         self.changed.emit()
-        self.refresh()
 
     @pyqtSlot()
     def disconnectRemote(self):
-        if not self._connected:
-            return
         self._connected = False
+        self._endpoint = ''
         self.timer.stop()
-        self._revision += 1
         self._remote = []
         self._remote_status = {'ready': False, 'comfyOnline': False, 'remote': True}
-        self._message = 'RunPod disconnected · no background polling'
+        self._message = 'Local ComfyUI only · no remote polling'
         self._publish()
 
     def start(self):
-        requested = os.environ.get('GENESIS_RUNPOD_AUTOCONNECT', '').lower() in {'1', 'true', 'yes'}
-        if requested and self._mode == 'RUNPOD' and self._endpoint:
-            self.connectRemote()
-        else:
-            self.refresh()
+        self._mode = 'LOCAL'
+        self._endpoint = ''
+        self._connected = False
+        self.refresh()
 
     @pyqtSlot()
     def refresh(self):
@@ -192,8 +163,7 @@ class BackendBridge(QObject):
             return
         self._running = True
         self.changed.emit()
-        endpoint = self._endpoint if self._connected else ''
-        threading.Thread(target=self._probe, args=(self._revision, endpoint), daemon=True).start()
+        threading.Thread(target=self._probe, args=(self._revision, ''), daemon=True).start()
 
     def _probe(self, revision, endpoint):
         import qt_cockpit as cockpit
@@ -239,19 +209,6 @@ class BackendBridge(QObject):
             result['local_safe'] = False
         result['remote'] = []
         result['remote_status'] = {'ready': False, 'comfyOnline': False, 'remote': True}
-        if endpoint:
-            try:
-                with use_route(Route('RUNPOD', endpoint)):
-                    result['remote_status'] = cockpit.load_runtime_status()
-                    if result['remote_status'].get('ready'):
-                        client = cockpit.workflow_lab.ComfyClient(endpoint, timeout=8)
-                        info = cockpit.load_remote_catalog(client, refresh=True)
-                        result['remote'] = cockpit.build_remote_generation_profiles(info)
-                        engines = remote_identity_engines(info)
-                        result['remote_status']['identityEngines'] = engines
-                        result['remote_status']['identityReady'] = bool(engines)
-            except Exception:
-                result['remote_status']['ready'] = False
         self._received.emit(result)
 
     @pyqtSlot(object)
@@ -279,22 +236,19 @@ class BackendBridge(QObject):
             if self._local_safe and self._local_status.get('ready'):
                 return Route('LOCAL', '')
             raise ValueError('Face swapping is local-only; connect a safe local ComfyUI with ReActor.')
-        if self._mode != 'RUNPOD' and self._local_safe and self._local_status.get('ready'):
+        if self._local_safe and self._local_status.get('ready'):
             return Route('LOCAL', '')
-        if self._mode != 'LOCAL' and self._connected and self._endpoint and self._remote_status.get('ready'):
-            return Route('RUNPOD', self._endpoint)
-        raise ValueError(f'{self._mode}: no ready safe backend for {operation}. Refresh backends in Create.')
+        raise ValueError('Local ComfyUI is not ready or the GPU safety check is blocking this operation.')
 
     def _safe_local_model(self, model):
         import qt_cockpit as cockpit
         return self._local_safe and model in cockpit.LOCAL_SAFE_CREATE_MODELS
 
     def resolve(self, model):
-        return choose_route(self._mode, model,
+        return choose_route('LOCAL', model,
             {p['model'] for p in self._local if p.get('runnable')},
-            {p['model'] for p in self._remote if p.get('runnable')},
-            self._local_status.get('ready', False), self._remote_status.get('ready', False),
-            self._endpoint, local_safe=BackendBridge._safe_local_model(self, model))
+            set(), self._local_status.get('ready', False), False,
+            '', local_safe=BackendBridge._safe_local_model(self, model))
 
     @pyqtSlot()
     def _publish(self):
@@ -302,8 +256,7 @@ class BackendBridge(QObject):
             return
         # Always publish local and configured Stage-1 profiles for discovery;
         # the selected mode and route readiness govern execution separately.
-        sources = ([row for row in self._local if row.get('ready')]
-                   if self._mode == 'LOCAL' else self._local + self._remote)
+        sources = [row for row in self._local if row.get('ready')]
         import qt_cockpit as cockpit
         configured_rows = {row['model']: row for row in cockpit.configured_stage_one_profiles()}
         merged_sources = []
@@ -359,8 +312,7 @@ class BackendBridge(QObject):
                     destination = 'INSTALLED · WORKFLOW UNAVAILABLE'
                     note = source.get('note') or str(exc)
                 else:
-                    destination = ('INSTALLED · RUNPOD REQUIRED' if installed else
-                                   ('RUNPOD OFFLINE' if source.get('remote') and self._endpoint else 'UNAVAILABLE'))
+                    destination = 'INSTALLED · GPU BLOCKED' if installed else 'UNAVAILABLE'
                     note = source.get('note') if not installed else str(exc)
                 row = dict(source, runnable=False, routeReady=route_ready, selectable=False,
                            destination=destination, note=note)
@@ -370,9 +322,8 @@ class BackendBridge(QObject):
             rows.append(row)
         self.profilesReady.emit(rows)
         local = ('ready' if self._local_safe else 'safety blocked') if self._local_status.get('ready') else 'offline'
-        remote = ('ready' if self._remote_status.get('ready') else 'offline') if self._connected else ('disconnected' if self._endpoint else 'not configured')
-        self._message = f'Local {local} · RunPod {remote}'
-        status = dict(self._remote_status if self._mode == 'RUNPOD' else self._local_status)
+        self._message = f'Local {local} · remote routing disabled'
+        status = dict(self._local_status)
         # Only local ReActor is eligible for Stage 3. Preserve the generator's
         # catalog separately so selecting RunPod cannot advertise its swap
         # models as local face-swap capabilities.
