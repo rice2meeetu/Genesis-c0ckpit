@@ -1560,32 +1560,6 @@ class ModuleBridge(QObject):
         super().__init__(parent)
         self._status = "Ready · choose a module action"
         self.backend_router = None
-        self._grok_sessions = {}
-
-    @pyqtSlot("QVariantMap", str, result="QVariantMap")
-    def posePresetPayload(self, row, model):
-        return preset_payload(row, model)
-
-    @pyqtProperty(str, notify=statusChanged)
-    def studioUrl(self):
-        return getattr(self, '_studio_url', '')
-
-    @pyqtProperty('QVariantList', notify=statusChanged)
-    def cameraStreams(self):
-        return getattr(self, '_camera_streams', [])
-
-    @pyqtSlot()
-    def refreshCameras(self):
-        def check():
-            try:
-                with urllib.request.urlopen(integrations.GO2RTC_URL + '/api/streams', timeout=5) as response:
-                    streams = json.load(response)
-                self._camera_streams = [{'name': name, 'url': integrations.GO2RTC_URL + '/stream.html?src=' + urllib.parse.quote(name, safe='') + '&mode=mse'} for name in sorted(streams)]
-                self._set_status(str(len(self._camera_streams)) + ' camera streams available.')
-            except Exception as exc:
-                self._camera_streams = []
-                self._set_status('Camera service unavailable · use Open Camera Hub to start it.')
-        threading.Thread(target=check, daemon=True).start()
 
     @pyqtSlot("QVariantMap", str, result="QVariantMap")
     def posePresetPayload(self, row, model):
@@ -1678,63 +1652,9 @@ class ModuleBridge(QObject):
                 if item.get("online")
             ]
             summary = ", ".join(online) if online else "no local services online"
-            if remote_url():
-                remote = load_runtime_status()
-                summary = ("RunPod ready" if remote.get("ready") else "RunPod unavailable") + " · " + summary
             self._set_status("Health check · " + summary)
         self._set_status("Running health check…")
         threading.Thread(target=worker, daemon=True).start()
-
-    def _open_grok_runpod(self) -> None:
-        """Open an isolated studio bound to the selected remote endpoint."""
-        from genesis.backend_routing import normalize_endpoint
-        import socket
-
-        router = self.backend_router
-        if router is None or router.mode != "RUNPOD":
-            self._set_status("Select RUNPOD before opening Grok from GENESIS.")
-            return
-        try:
-            endpoint = normalize_endpoint(router.endpoint)
-        except ValueError as exc:
-            self._set_status(str(exc))
-            return
-        if not endpoint:
-            self._set_status("Set the RunPod ComfyUI endpoint before opening Grok.")
-            return
-        grok_root = Path.home() / "MUNGBEAN"
-        launcher = grok_root / "START_LOCAL.sh"
-        if not launcher.is_file():
-            self._set_status("MUNGBEAN Grok Imagine is not installed")
-            return
-        brain_url = (os.environ.get("GENESIS_BRAIN_URL") or os.environ.get("GENESIS_CLOUD_BASE_URL", "")).strip().rstrip("/")
-        brain_model = (os.environ.get("GENESIS_BRAIN_MODEL") or os.environ.get("GENESIS_CLOUD_MODEL", "")).strip()
-        session_key = (endpoint, brain_url, brain_model)
-        session = self._grok_sessions.get(session_key)
-        if session and session[0].poll() is None:
-            self._studio_url = session[1]
-            self.statusChanged.emit()
-            return
-        try:
-            with socket.socket() as listener:
-                listener.bind(("127.0.0.1", 0))
-                port = listener.getsockname()[1]
-            env = os.environ.copy()
-            env.update(COMFY_URL=endpoint, IMAGINE_HOST="127.0.0.1", IMAGINE_PORT=str(port),
-                       MUNGBEAN_MANAGE_BRAIN="0", MUNGBEAN_OPEN_BROWSER="0")
-            if brain_url:
-                env.update(BRAIN_URL=brain_url if brain_url.endswith("/v1") else brain_url + "/v1",
-                           GENESIS_BRAIN_MODEL=brain_model)
-            process = subprocess.Popen(
-                [str(launcher)], cwd=str(grok_root), env=env,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            self._grok_sessions[session_key] = (process, f"http://127.0.0.1:{port}")
-            self._studio_url = f"http://127.0.0.1:{port}"
-            self._set_status("Grok launched for RunPod · connection and models must be ready")
-        except OSError as exc:
-            self._set_status(f"Grok launch failed · {exc}")
 
     @pyqtSlot(str)
     def triggerAction(self, action: str) -> None:
@@ -1747,8 +1667,6 @@ class ModuleBridge(QObject):
             self._open(OUTPUT_DIR, "GENESIS exports")
         elif any(word in key for word in ("workflow", "json", "nodes", "preflight", "validate")):
             self._open(WORKFLOW_ROOT, "ComfyUI workflows")
-        elif any(word in key for word in ("camera", "grid", "recordings", "hub")):
-            self._service(integrations.GO2RTC_URL, "/api/streams", "go2rtc.service", "Camera Hub")
         elif "pose maker" in key or "pose workbench" in key:
             self._pose_maker()
         elif any(word in key for word in ("movie", "video library")):
