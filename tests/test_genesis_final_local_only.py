@@ -20,4 +20,4 @@ def test_backend_bridge_is_local_only_even_when_remote_methods_are_called():
     assert bridge.mode == "LOCAL"
     assert bridge.endpoint == ""
     assert bridge.connected is False
-    bridge.start if False else None
+    assert "disabled" in bridge.message.casefold()
