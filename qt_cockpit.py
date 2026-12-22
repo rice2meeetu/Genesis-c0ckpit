@@ -538,7 +538,7 @@ def build_generation_profiles(
         note = compatibility_note(model_name)
         if ready and not runnable:
             if model_name in SUPPORTED_CREATE_MODELS:
-                note = "Installed · editable workflow available · AMD/KFD render pending"
+                note = "Installed · editable workflow available · GPU validation pending"
             else:
                 note += " · Create workflow not yet validated"
         row = {
