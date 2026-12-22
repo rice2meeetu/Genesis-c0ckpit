@@ -889,7 +889,7 @@ ApplicationWindow {
                         Text {
                             width: parent.width
                             text: modelData.engine
-                                ? (modelData.available !== false ? "Identity pass · available" : "Unavailable · ReActor engine missing on current RunPod")
+                                ? (modelData.available !== false ? "Identity pass · available" : "Unavailable · ReActor engine missing from the active local ComfyUI")
                                 : (modelData.routeReady === true && modelData.runnable === true
                                     ? (parent.parent.currentStageOneChoice ? "Selected · ready to generate" : "Ready to generate")
                                     : "Selectable · generation unavailable on current backend")
@@ -1271,7 +1271,7 @@ ApplicationWindow {
                         Text {
                             anchors.centerIn: parent
                             text: runtimeStatus.routingSummary || (runtimeStatus.remote
-                                ? (runtimeStatus.comfyOnline ? "●  RUNPOD ONLINE" : "○  RUNPOD OFFLINE")
+                                ? (runtimeStatus.comfyOnline ? "●  LOCAL COMFYUI ONLINE" : "○  LOCAL COMFYUI OFFLINE")
                                 : (runtimeStatus.comfyOnline ? "●  COMFYUI ONLINE" : "○  COMFYUI OFFLINE"))
                             color: runtimeStatus.comfyOnline ? appRoot.success : appRoot.gold
                             font.pixelSize: 11
