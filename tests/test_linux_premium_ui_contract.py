@@ -34,7 +34,9 @@ def test_source_image_is_a_real_preview_not_filename_only():
 
 def test_easy_presets_are_first_class_visual_controls():
     qml = source()
-    assert 'text: "2 · EASY PRESETS"' in qml
+    assert 'text: "2 · PROMPT & POSE HELPER"' in qml
+    assert '"G4 Prompt Library"' in qml
+    assert '"G4 Camera Cues"' in qml
     assert "model: appRoot.filteredPresets()" in qml
     assert "appRoot.applyPreset(modelData)" in qml
     assert 'text: "Pose Library"; onClicked: appRoot.pageIndex = 1' in qml
@@ -69,22 +71,32 @@ def test_generation_keeps_model_lora_and_stage_controls():
     assert "genesisBridge.queueGenerateAdvanced(" in qml
 
 
-def test_linux_launcher_loads_full_pose_index_premium_qml_and_ai():
+def test_linux_launcher_loads_g4_pose_library_without_excluded_modules():
     launcher = LAUNCHER.read_text(encoding="utf-8")
+    qml = source()
     assert "load_pose_items(limit=600)" in launcher
+    assert "pose_rows.extend(g4_pose_rows)" in launcher
     assert 'UI_ROOT / "MainPremiumLinux.qml"' in launcher
     assert '"settings": 10' in launcher
-    assert '"ai": 11' in launcher
-    assert 'label:"AI Assistant", page:11' in launcher
-    assert '"grok": 13' in launcher
-    assert 'label:"Grok Imagine", page:13' in source()
-    assert "GROK_PAGE_QML" in launcher
-    assert 'moduleBridge.triggerAction("grok imagine")' in launcher
-    assert "AssistantBridge" in launcher
-    feefee = Path("genesis/qt_ui/FeeFeeChat.qml").read_text(encoding="utf-8")
-    assert "FeeFeeChat" in launcher
-    assert 'model: ["CHAT", "BUILD", "STUDIO"]' in feefee
-    assert 'model: ["AUTO", "LOCAL", "CLOUD"]' in feefee
+    assert '"face-swap": 12' in launcher
+    assert '"home": 14' in launcher
+    assert "G4 Prompt Library" in launcher
+    assert "G4 Camera Cues" in launcher
+    assert "AssistantBridge" not in launcher
+    assert "assistantBridge" not in launcher
+    assert "FeeFeeChat" not in launcher
+    assert "GROK_PAGE_QML" not in launcher
+    assert "moduleBridge.triggerAction(\"grok imagine\")" not in launcher
+    assert '"ai": 11' not in launcher
+    assert '"grok": 13' not in launcher
+    assert '"cameras": 5' not in launcher
+    assert 'label:"Grok Imagine", page:13' not in qml
+    assert 'label:"Camera Hub", page:5' not in qml
+    assert 'title: "GENESIS Mungbean"' not in qml
+    assert 'title: "Camera Hub"' not in qml
+    assert "cameraStreamGrid" not in qml
+    assert "RUNPOD" not in qml
+    assert "RunPod" not in qml
 
 
 def test_local_assistant_preserves_chosen_model_split():
@@ -184,11 +196,11 @@ def test_premium_visual_assets_are_wired_into_home_and_navigation():
         'panel-03-face-studio.jpg',
         'genesis-cockpit-banner-left-poster.jpg',
         'panel-05-photo-organiser.jpg',
-        'panel-08-camera-hub.png',
         'genesis-cockpit-banner-right-poster.jpg',
     ):
         assert asset in qml
         assert (ROOT / 'genesis' / 'assets' / 'home_buttons' / asset).is_file()
+    assert (ROOT / 'genesis' / 'assets' / 'home_buttons' / 'panel-08-camera-hub.png').is_file()  # preserved, not displayed
     assert (ROOT / 'genesis' / 'assets' / 'ui' / 'glass-button-pill.png').is_file()
     assert (ROOT / 'genesis' / 'assets' / 'lunacy_banner' / 'genesis-banner-wide-lunacy.png').is_file()
 
