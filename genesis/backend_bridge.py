@@ -96,34 +96,12 @@ class BackendBridge(QObject):
 
     @pyqtSlot(str)
     def prepareModelRoute(self, model):
-        """Use model-aware AUTO for an explicitly chosen model when needed.
-
-        This never starts RunPod or changes a route during an active job.
-        A selected verified local model can use AUTO when RunPod is offline.
-        """
+        """Keep selection on the local inventory; unavailable models stay blocked."""
         if self.generation.busy or not model:
             return
         local_runnable = {p['model'] for p in self._local if p.get('runnable')}
-        if model in local_runnable:
-            # A deliberate selection of a verified local model may switch an
-            # offline RUNPOD-only picker to AUTO. Running jobs never silently
-            # fall back between backends.
-            if (self._mode == 'RUNPOD' and not self._remote_status.get('ready')
-                    and self._local_status.get('ready') and self._safe_local_model(model)):
-                self._mode = 'AUTO'
-                self.settings.setValue('backend/mode', 'AUTO')
-                self._message = 'AUTO selected for installed local model · RunPod remains offline'
-                self._publish()
-                self.changed.emit()
-            return
-        import qt_cockpit as cockpit
-        configured = {p['model'] for p in cockpit.configured_stage_one_profiles()}
-        remote_known = {p['model'] for p in self._remote} | configured
-        if model in remote_known and self._mode == 'LOCAL':
-            self._mode = 'AUTO'
-            self.settings.setValue('backend/mode', 'AUTO')
-            self._message = 'AUTO selected for ' + model + ' · connect RunPod if the remote route is offline'
-            self._publish()
+        if model not in local_runnable:
+            self._message = 'Selected model is not available in the local ComfyUI catalog.'
             self.changed.emit()
 
     @pyqtSlot(str)
@@ -254,40 +232,16 @@ class BackendBridge(QObject):
     def _publish(self):
         if self.generation.busy:
             return
-        # Always publish local and configured Stage-1 profiles for discovery;
-        # the selected mode and route readiness govern execution separately.
+        # Local-only build: publish installed local rows only. Configured
+        # remote-only profiles are deliberately omitted from model selection.
         sources = [row for row in self._local if row.get('ready')]
-        import qt_cockpit as cockpit
-        configured_rows = {row['model']: row for row in cockpit.configured_stage_one_profiles()}
-        merged_sources = []
-        for source in list(sources):
-            configured = configured_rows.get(source['model'])
-            if configured:
-                # Preserve configured stage roles even when the live/local row wins
-                # readiness, paths and defaults for the same model.
-                combined = dict(configured)
-                combined.update(source)
-                # A configured fallback row is remote-shaped. When a real local row
-                # wins the merge it must keep its LOCAL origin, otherwise resolve()
-                # can return LOCAL while the candidate still looks remote and the
-                # publish step crashes trying to find a matching candidate.
-                combined['remote'] = bool(source.get('remote', False))
-                combined['stageOneConfigured'] = bool(configured.get('stageOneConfigured') or source.get('stageOneConfigured'))
-                combined['stageOneEligible'] = bool(configured.get('stageOneEligible') or source.get('stageOneEligible'))
-                combined['stageTwoConfigured'] = bool(configured.get('stageTwoConfigured') or source.get('stageTwoConfigured'))
-                combined['stageTwoEligible'] = bool(configured.get('stageTwoEligible') or source.get('stageTwoEligible'))
-                merged_sources.append(combined)
-            else:
-                merged_sources.append(source)
-        present = {row['model'] for row in merged_sources}
-        sources = merged_sources + [row for model, row in configured_rows.items() if model not in present]
         models = list(dict.fromkeys(row['model'] for row in sources))
         rows = []
         for model in models:
             candidates = [row for row in sources if row['model'] == model]
             try:
                 route = self.resolve(model)
-                source = next(row for row in candidates if bool(row.get('remote')) == (route.destination == 'RUNPOD'))
+                source = next(row for row in candidates if not row.get('remote', False))
                 row = dict(source, destination=route.destination, routeReady=True, selectable=True)
             except ValueError as exc:
                 source = candidates[0]
