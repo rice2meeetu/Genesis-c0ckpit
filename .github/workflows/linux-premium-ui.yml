@@ -13,6 +13,8 @@ on:
       - "genesis/gpu_background_worker.py"
       - "genesis/gpu_face_worker.py"
       - "systemd/genesis-comfyui.service"
+      - "genesis/reference/pose_workflows/FLUXUP_IMG2IMG_LOCAL.json"
+      - "genesis/reference/pose_workflows/STAGE_3_REACTOR_UNVERIFIED.json"
       - "genesis/g4_pose_prompt_index.py"
       - "genesis/g4_pose_library.py"
       - "genesis/reference/pose_maps/G4_POSE_KEYPOINT_LIBRARY_20261209.json"
