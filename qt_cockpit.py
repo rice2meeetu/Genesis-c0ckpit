@@ -30,6 +30,7 @@ from genesis.qt_media_picker import FilePicker as QFileDialog
 from genesis.model_compatibility import compatibility_note, compatible_loras, is_compatible, lora_trigger, lora_help, model_family
 from genesis.model_registry import MODEL_ROOTS, readiness_report
 from genesis.asset_inventory import unavailable_local_assets
+from genesis.lora_catalogue import catalogue_entry, read_lora_metadata
 from genesis.pose_preset_payload import preset_payload, source_metadata, pose_preset_references
 from genesis.pose_prompt_profiles import PosePromptMap
 from genesis.generation_pipeline import (adapt_prompt, compatible_selection, refcontrol_prompt,
@@ -517,9 +518,11 @@ def build_generation_profiles(
     report: dict,
     installed_loras: list[str],
     lora_triggers: dict[str, list[str]] | None = None,
+    lora_catalogue: dict[str, dict] | None = None,
 ) -> list[dict]:
     """Convert filesystem readiness evidence into QML-safe model choices."""
     lora_triggers = lora_triggers or {}
+    lora_catalogue = lora_catalogue or {}
     upscale_ready = upscale_assets_available()
     output_upscale_ready = local_output_upscale_assets_available()
     profiles = []
@@ -549,6 +552,15 @@ def build_generation_profiles(
             "triggers": {name: verified_lora_trigger_words(name, lora_triggers)
                          for name in compatible},
             "loraHelp": {name: lora_help(name) for name in compatible},
+            "loraCatalog": {
+                name: {
+                    "family": (lora_catalogue.get(name) or catalogue_entry(name)).get("registered_family") or "Unknown",
+                    "metadataHint": (lora_catalogue.get(name) or catalogue_entry(name)).get("metadata_hint") or "unknown",
+                    "triggers": (lora_catalogue.get(name) or catalogue_entry(name)).get("triggers") or verified_lora_trigger_words(name, lora_triggers),
+                    "help": (lora_catalogue.get(name) or catalogue_entry(name)).get("help") or lora_help(name),
+                }
+                for name in compatible
+            },
             "ready": ready,
             "upscaleReady": upscale_ready,
             "outputUpscaleReady": output_upscale_ready,
@@ -782,6 +794,15 @@ def build_remote_generation_profiles(info: dict) -> list[dict]:
                 for name in compatible
             },
             "loraHelp": {name: lora_help(name) for name in compatible},
+            "loraCatalog": {
+                name: {
+                    "family": catalogue_entry(name).get("registered_family") or "Unknown",
+                    "metadataHint": catalogue_entry(name).get("metadata_hint") or "unknown",
+                    "triggers": catalogue_entry(name).get("triggers") or ([lora_trigger(name)] if lora_trigger(name) else []),
+                    "help": lora_help(name),
+                }
+                for name in compatible
+            },
             "ready": True,
             "runnable": runnable,
             "stageOneEligible": model_name in SUPPORTED_CREATE_MODELS,
@@ -959,6 +980,7 @@ def load_generation_profiles() -> list[dict]:
         return build_remote_generation_profiles(info) if info else []
     loras: set[str] = set()
     triggers: dict[str, list[str]] = {}
+    catalogue: dict[str, dict] = {}
     for root in MODEL_ROOTS:
         lora_root = root / "loras"
         if not lora_root.is_dir():
@@ -968,13 +990,15 @@ def load_generation_profiles() -> list[dict]:
                 if path.is_file() and path.suffix.lower() in {".safetensors", ".pt"}:
                     name = path.relative_to(lora_root).as_posix()
                     loras.add(name)
-                    triggers[name] = lora_trigger_words(path)
+                    catalogue[name] = catalogue_entry(name, read_lora_metadata(path))
+                    triggers[name] = catalogue[name]["triggers"]
         except OSError:
             continue
     return build_generation_profiles(
         readiness_report(),
         sorted(loras, key=str.casefold),
         triggers,
+        catalogue,
     )
 
 
