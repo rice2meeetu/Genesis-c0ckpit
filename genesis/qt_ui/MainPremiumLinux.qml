@@ -746,9 +746,14 @@ ApplicationWindow {
             var row = poseModel[i]
             var category = String(row.category || "")
             var name = String(row.name || "")
+            var metadata = row.sourceMetadata || ({})
+            var aliases = Array.isArray(metadata.aliases) ? metadata.aliases.join(" ") : ""
+            var tags = Array.isArray(metadata.tags) ? metadata.tags.join(" ") : ""
+            var searchable = [name, category, metadata.sourceId, metadata.composition,
+                              metadata.recommendedLora, aliases, tags].join(" ").toLowerCase()
             if (poseCategory !== "All" && category.toLowerCase().indexOf(poseCategory.toLowerCase()) < 0)
                 continue
-            if (needle.length && (name + " " + category).toLowerCase().indexOf(needle) < 0)
+            if (needle.length && searchable.indexOf(needle) < 0)
                 continue
             out.push(row)
         }
@@ -2142,11 +2147,14 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
-                            TextField { Layout.preferredWidth: 280; placeholderText: "Search poses…"; color: appRoot.textMain; onTextChanged: appRoot.poseSearch = text; background: Rectangle { color: "#14171c"; border.color: appRoot.line; radius: 2 } }
-                            Repeater {
-                                model: ["All", "Standing", "Sitting", "Lying", "Kneeling", "All Fours"]
-                                GButton { text: modelData; active: appRoot.poseCategory === modelData; onClicked: appRoot.poseCategory = modelData }
+                            TextField { Layout.preferredWidth: 280; placeholderText: "Search names, aliases, categories or tags…"; color: appRoot.textMain; onTextChanged: appRoot.poseSearch = text; background: Rectangle { color: "#14171c"; border.color: appRoot.line; radius: 2 } }
+                            ComboBox {
+                                Layout.preferredWidth: 190
+                                model: ["All", "Standing", "Sitting", "Lying", "Kneeling", "All Fours", "Suspended", "Squatting", "Split Leg", "Cowgirl", "Doggy", "Lotus", "Extreme", "Other"]
+                                currentIndex: Math.max(0, model.indexOf(appRoot.poseCategory))
+                                onActivated: appRoot.poseCategory = currentText
                             }
+                            Text { text: appRoot.filteredPoses().length + " poses"; color: appRoot.textDim; font.pixelSize: 12 }
                             Item { Layout.fillWidth: true }
                             GButton { text: appRoot.generationSource.toString().length ? "Change Source" : "Load Source Image"; active: appRoot.generationSource.toString().length === 0; Layout.preferredWidth: 150; onClicked: appRoot.chooseSource() }
                         }
@@ -2194,6 +2202,32 @@ ApplicationWindow {
                                     }
                                     Text { Layout.fillWidth: true; text: appRoot.selectedPoseName; color: appRoot.brightGold; font.pixelSize: 14; font.bold: true; wrapMode: Text.Wrap }
                                     Text { Layout.fillWidth: true; text: appRoot.selectedPoseCategory; color: appRoot.textDim; font.pixelSize: 14 }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: appRoot.selectedPoseSourceKind === "G4_KEYPOINTS"
+                                            ? "G4 keypoint skeleton · generated local preview"
+                                            : "Imported image / skeleton reference"
+                                        color: appRoot.textDim; font.pixelSize: 12; wrapMode: Text.Wrap
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        visible: appRoot.selectedPoseSourceKind === "G4_KEYPOINTS"
+                                        text: "Exact prompt matches: " + appRoot.selectedPoseExactPromptIds.length
+                                            + " · Fuzzy candidates (review only): " + appRoot.selectedPoseFuzzyPromptCount
+                                        color: appRoot.textDim; font.pixelSize: 12; wrapMode: Text.Wrap
+                                    }
+                                    GButton {
+                                        Layout.fillWidth: true
+                                        visible: appRoot.selectedPoseSourceKind === "G4_KEYPOINTS"
+                                        text: "Browse exact linked prompts · " + appRoot.selectedPoseExactPromptIds.length
+                                        enabled: appRoot.selectedPoseExactPromptIds.length > 0
+                                        onClicked: {
+                                            appRoot.presetCategory = "G4 Prompt Library"
+                                            appRoot.presetFilterPromptIds = appRoot.selectedPoseExactPromptIds.slice()
+                                            appRoot.presetSearch = ""
+                                            appRoot.pageIndex = 0
+                                        }
+                                    }
                                     Item { Layout.fillHeight: true }
                                     GButton { Layout.preferredWidth: implicitWidth; text: "Use Pose in Create"; active: true; onClicked: { if (!appRoot.selectedPresetPayload && appRoot.selectedPosePrompt.length) appRoot.generationPrompt = appRoot.selectedPosePrompt; appRoot.pageIndex = 0 } }
                                 }
@@ -2227,8 +2261,10 @@ ApplicationWindow {
                                             Text { width: parent.width; text: modelData.name || "Pose"; color: appRoot.textMain; font.pixelSize: 14; font.bold: true; elide: Text.ElideRight }
                                             Text {
                                                 width: parent.width
-                                                text: (modelData.promptMapped ? "JSON PROMPT + POSE" : "POSE IMAGE ONLY") + " · " + (modelData.category || "")
-                                                color: modelData.promptMapped ? appRoot.success : appRoot.gold
+                                                text: modelData.sourceKind === "G4_KEYPOINTS"
+                                                    ? "G4 KEYPOINT SKELETON · " + (modelData.category || "")
+                                                    : (modelData.promptMapped ? "JSON PROMPT + POSE" : "POSE IMAGE ONLY") + " · " + (modelData.category || "")
+                                                color: modelData.sourceKind === "G4_KEYPOINTS" ? appRoot.brightGold : (modelData.promptMapped ? appRoot.success : appRoot.gold)
                                                 font.pixelSize: 12; elide: Text.ElideRight
                                             }
                                         }
