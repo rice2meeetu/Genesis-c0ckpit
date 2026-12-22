@@ -57,6 +57,11 @@ class ComfyRuntimeProfileTests(unittest.TestCase):
         self.assertIn("/build/bin/llama-server", str(integrations.LLAMA_BINARY))
         self.assertNotIn("build-rocm", str(integrations.LLAMA_BINARY))
 
+    def test_obsolete_amd_warm_cache_unit_is_not_installed(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertFalse((root / "systemd/genesis-comfyui-rx9060xt-warm-cache.service").exists())
+        self.assertTrue((root / "systemd/genesis-comfyui.service").is_file())
+
     def test_runtime_and_local_endpoint_are_preserved(self):
         self.assertEqual(self.command[:2], [
             "%h/AI/ComfyUI/.venv/bin/python",
